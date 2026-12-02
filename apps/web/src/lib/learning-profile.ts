@@ -10,7 +10,7 @@ export function useLearningProfile() {
     queryFn: () =>
       apiFetch<{
         workspace: { id: string; name: string; kind: string };
-        persona: 'individual' | 'teacher' | 'student';
+        persona: 'learner' | 'teacher';
       }>('/learning/workspace/profile'),
     staleTime: 30000,
   });

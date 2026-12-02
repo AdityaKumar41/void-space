@@ -117,31 +117,26 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     return completeAuth(reply, result, 201);
   });
 
-  app.post('/learners', { config: { rateLimit: limits.register } }, async (request, reply) => {
-    const input = parseBody(
-      registerSchema
-        .omit({ organizationName: true, organizationSlug: true })
-        .extend({ ageBand: z.enum(['13-17', '18+']) }),
-      request.body,
-    );
-    const result = await auth.register(
-      {
-        ...input,
-        organizationName: `${input.fullName}'s learning`,
-        organizationSlug: `personal-${randomUUID()}`,
-      },
-      requestContext(request),
-      'learner',
-    );
-    const { withTenant } = await import('@void-space/db');
-    await withTenant(result.session.activeTenantId, (db) =>
-      db.user.update({
-        where: { id: result.session.id },
-        data: { learningProfile: { ageBand: input.ageBand, language: 'en' } },
-      }),
-    );
-    return completeAuth(reply, result, 201);
-  });
+  for (const path of ['/individuals', '/learners'])
+    app.post(path, { config: { rateLimit: limits.register } }, async (request, reply) => {
+      const input = parseBody(
+        registerSchema.omit({ organizationName: true, organizationSlug: true }).extend({
+          ageBand: z.enum(['13-17', '18+']),
+          persona: z.enum(['teacher', 'learner']).default('learner'),
+        }),
+        request.body,
+      );
+      const result = await auth.register(
+        {
+          ...input,
+          organizationName: `${input.fullName}'s learning`.slice(0, 120),
+          organizationSlug: `personal-${randomUUID()}`,
+        },
+        requestContext(request),
+        input.persona,
+      );
+      return completeAuth(reply, result, 201);
+    });
 
   // ---------------------------------------------------------------------- login
   app.post('/login', { config: { rateLimit: limits.login } }, async (request, reply) => {
@@ -315,5 +310,4 @@ export async function authRoutes(app: FastifyInstance, options: AuthRoutesOption
     clearOnboardingCookie(reply, secure);
     return completeAuth(reply, result, 201);
   });
-
 }

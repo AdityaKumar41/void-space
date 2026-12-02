@@ -1,4 +1,5 @@
 'use client';
+import { useListQuery } from '../lib/use-list-query';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,8 +15,9 @@ interface Item {
   createdAt: string;
 }
 export function LearningNotifications() {
+  const { params, update } = useListQuery();
+  const unreadOnly = params.get('view') === 'unread';
   const client = useQueryClient(),
-    [unreadOnly, setUnreadOnly] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const q = useQuery({
@@ -43,10 +45,10 @@ export function LearningNotifications() {
     >
       <div className="learning-inbox-toolbar">
         <div role="group" aria-label="Notification filter">
-          <button aria-pressed={!unreadOnly} onClick={() => setUnreadOnly(false)}>
+          <button aria-pressed={!unreadOnly} onClick={() => update({ view: null })}>
             All updates
           </button>
-          <button aria-pressed={unreadOnly} onClick={() => setUnreadOnly(true)}>
+          <button aria-pressed={unreadOnly} onClick={() => update({ view: 'unread' })}>
             Unread {q.data?.unreadCount ?? 0}
           </button>
         </div>
@@ -67,7 +69,7 @@ export function LearningNotifications() {
           <p>Loading your updates…</p>
         </div>
       )}
-      {q.data && !items.length && (
+      {q.data && !q.error && !items.length && (
         <div className="learning-empty">
           <BellOff size={38} />
           <h2>{unreadOnly ? 'You’re all caught up' : 'A quiet space, for now'}</h2>

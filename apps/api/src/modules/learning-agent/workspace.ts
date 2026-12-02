@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { withTenant, recordAudit } from '@void-space/db';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { ConflictError } from '../../lib/errors';
 export async function learningWorkspaceRoutes(app: FastifyInstance) {
   const auth = { preHandler: app.authenticate };
   app.get('/learning/workspace/profile', auth, async (request, reply) => {
@@ -14,12 +13,7 @@ export async function learningWorkspaceRoutes(app: FastifyInstance) {
         select: { id: true, name: true, kind: true },
       }),
     );
-    const persona =
-      workspace.kind === 'personal'
-        ? 'individual'
-        : p.permissions.includes('learning:manage')
-          ? 'teacher'
-          : 'student';
+    const persona = p.permissions.includes('learning:manage') ? 'teacher' : 'learner';
     return { workspace, persona };
   });
   app.get('/learning/workspace', auth, async (request) => {

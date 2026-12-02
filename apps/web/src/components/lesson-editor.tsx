@@ -1,4 +1,6 @@
 'use client';
+import { LessonLicenseStatus, LessonLicenseTerms } from './lesson-license';
+import { readLessonLicense, type LessonLicenseType, type LessonLicense } from '@void-space/types';
 import Link from 'next/link';
 import { LessonSectionMark } from './lesson-section-mark';
 import { PlaygroundFullscreen } from './playground-fullscreen';
@@ -25,6 +27,7 @@ import {
   type LearningActivity,
 } from '@void-space/types';
 import { API_PUBLIC_BASE, apiFetch } from '../lib/api';
+import { useLearningProfile } from '../lib/learning-profile';
 import { useSession } from '../lib/session';
 import { LearningLayout, Panel, Notice, control, action } from './learning-ui';
 import { AgentActivity, type AgentActivityStep } from './agent-activity';
@@ -46,6 +49,7 @@ interface Draft {
     tenantId: string;
     revision: number;
     reviewed?: boolean;
+    licensing?: LessonLicense | null;
     visibility?: 'private' | 'institution' | 'public';
   } | null;
 }
@@ -68,6 +72,7 @@ interface Task {
   result?: { planId?: string; definition?: LessonPlan; baseRevision?: number; proposal?: boolean };
 }
 export function LessonEditor({ id }: { id?: string }) {
+  const profile = useLearningProfile();
   const router = useRouter(),
     { can, session } = useSession();
   const [topic, setTopic] = useState(''),
@@ -96,6 +101,7 @@ export function LessonEditor({ id }: { id?: string }) {
     [onlySection, setOnlySection] = useState(true),
     [review, setReview] = useState<Record<string, boolean>>({}),
     [visibility, setVisibility] = useState<'private' | 'institution' | 'public'>('private'),
+    [licenseType, setLicenseType] = useState<LessonLicenseType>('All-Rights-Reserved'),
     [release, setRelease] = useState<Draft['release']>(null);
   const storageKey = `lesson-draft:${session?.user.activeTenantId}:${session?.user.id}:${id ?? 'new'}`;
   function setTaskId(next: string) {
@@ -125,6 +131,24 @@ export function LessonEditor({ id }: { id?: string }) {
     queryFn: () => apiFetch<{ plan: Draft }>(`/learning/lesson-plans/${id}`),
     enabled: !!id,
   });
+  const licenseQuery = useQuery({
+    queryKey: ['lesson-release-license', release?.id],
+    enabled: !!release?.id && ['pending', 'revoking'].includes(release?.licensing?.status ?? ''),
+    queryFn: () =>
+      apiFetch<{
+        release: { licensing: LessonLicense; visibility: 'private' | 'institution' | 'public' };
+      }>(`/learning/lesson-plans/releases/${release!.id}?tenant=${release!.tenantId}`),
+    refetchInterval: (query) =>
+      ['active', 'revoked', 'failed'].includes(query.state.data?.release.licensing?.status ?? '')
+        ? false
+        : 2500,
+  });
+  useEffect(() => {
+    if (!licenseQuery.data) return;
+    setRelease((previous) =>
+      previous ? { ...previous, ...licenseQuery.data!.release } : previous,
+    );
+  }, [licenseQuery.data]);
   const sources = useQuery({
     queryKey: ['learning-sources'],
     queryFn: () =>
@@ -159,6 +183,7 @@ export function LessonEditor({ id }: { id?: string }) {
     setSectionId(p.definition.sections[0]!.id);
     setRelease(p.release);
     setVisibility(p.release?.visibility ?? 'private');
+    setLicenseType(readLessonLicense(p.release?.licensing)?.licenseType ?? 'All-Rights-Reserved');
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null');
       if (
@@ -531,7 +556,7 @@ export function LessonEditor({ id }: { id?: string }) {
                   <option value="private">
                     Private · only me and people I deliberately invite
                   </option>
-                  {can('learning:manage') && (
+                  {profile.data?.workspace.kind === 'organization' && can('learning:manage') && (
                     <option value="institution">
                       Institution-only · members of this workspace
                     </option>
@@ -554,6 +579,53 @@ export function LessonEditor({ id }: { id?: string }) {
                     Study published lesson
                   </Link>
                 </>
+              )}
+              {licenseQuery.error && (
+                <Notice error>
+                  Licence status could not load.{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => void licenseQuery.refetch()}
+                  >
+                    Try again
+                  </button>
+                </Notice>
+              )}
+              <LessonLicenseStatus license={readLessonLicense(release?.licensing)} />
+              {release?.licensing?.status === 'pending' && (
+                <button
+                  type="button"
+                  className={action}
+                  disabled={busy}
+                  onClick={() =>
+                    void work(async () => {
+                      const result = await apiFetch<{
+                        release: { visibility: 'private'; licensing: LessonLicense };
+                      }>(`/learning/lesson-plans/releases/${release.id}/visibility`, {
+                        method: 'PATCH',
+                        body: { visibility: 'private' },
+                      });
+                      setRelease((previous) =>
+                        previous ? { ...previous, ...result.release } : previous,
+                      );
+                      setVisibility('private');
+                    })
+                  }
+                >
+                  Cancel public publication
+                </button>
+              )}
+              {visibility === 'public' && (
+                <LessonLicenseTerms
+                  value={licenseType}
+                  onChange={setLicenseType}
+                  disabled={
+                    busy ||
+                    release?.licensing?.status === 'pending' ||
+                    release?.licensing?.status === 'active'
+                  }
+                />
               )}
               {visibility === 'public' && (
                 <Notice>
@@ -596,6 +668,7 @@ export function LessonEditor({ id }: { id?: string }) {
                         body: {
                           revision: current.revision,
                           visibility,
+                          licenseType,
                           review: {
                             facts: true,
                             answers: true,
@@ -607,7 +680,13 @@ export function LessonEditor({ id }: { id?: string }) {
                     );
                     setRelease(r.release);
                     setRevision(r.release.revision);
-                    setMessage('Published. Open the released lesson to share, present or export.');
+                    setMessage(
+                      r.release.licensing?.status === 'pending'
+                        ? 'Digital licence requested. This release stays private until its transaction is confirmed.'
+                        : r.release.licensing?.status === 'failed'
+                          ? 'The digital licence could not be queued. Your release remains private. Retry publication when licensing is available.'
+                          : 'Released. Open the lesson to share, present or export.',
+                    );
                   })
                 }
               >

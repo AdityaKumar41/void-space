@@ -22,11 +22,11 @@
  *      file or a stylesheet.
  */
 import Link from 'next/link';
-import { useState } from 'react';
+import { LibraryModelPreview } from './library-model-preview';
 
 import { cn } from '../lib/cn';
 import { formatNumber } from '../lib/format';
-import { thumbnailUrl } from '../lib/public-api';
+import { thumbnailUrl, gatewayUrl } from '../lib/public-api';
 import { toggleBookmark, useBookmarks } from '../lib/bookmarks';
 import { StatusChip } from './ui/chip';
 import { SearchField } from './ui/field';
@@ -42,15 +42,7 @@ export type { RailGroup, RailOption };
 
 /* ------------------------------------------------------------------------ thumbnail */
 
-/**
- * The card's preview.
- *
- * Renders are produced ahead of time by `scripts/render-thumbnails.mjs` and served by the
- * `/thumbnails/[cid]` route handler. Until one exists — or if the read fails — the fallback is a drawn
- * figure derived from the asset id rather than a broken-image glyph, so a brand-new asset still looks
- * designed while its render is pending. Deterministic, so the same asset always gets the same figure
- * and a grid does not reshuffle on every visit.
- */
+/** Use a saved render, then generate a preview of the actual model when visible. */
 export function ConsoleThumb({
   cid,
   alt,
@@ -60,51 +52,12 @@ export function ConsoleThumb({
   readonly alt: string;
   readonly seed: string;
 }) {
-  const [failed, setFailed] = useState(!cid);
-
-  if (failed || !cid) {
-    let hash = 0;
-    for (let index = 0; index < seed.length; index += 1) {
-      hash = (hash * 31 + seed.charCodeAt(index)) % 100000;
-    }
-    const rings = 2 + (hash % 3);
-    const rotation = hash % 40;
-
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-grid-faint bg-grid-sm text-ink-faint">
-        <svg
-          width="72"
-          height="72"
-          viewBox="0 0 100 100"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.8"
-          style={{ transform: `rotate(${rotation}deg)`, opacity: 0.5 }}
-          aria-hidden
-        >
-          {Array.from({ length: rings }, (_, index) => {
-            const side = 22 + index * (56 / rings);
-            return (
-              <rect key={index} x={50 - side / 2} y={50 - side / 2} width={side} height={side} />
-            );
-          })}
-          <line x1="50" y1="10" x2="50" y2="90" />
-          <line x1="10" y1="50" x2="90" y2="50" />
-        </svg>
-      </div>
-    );
-  }
-
   return (
-    // A plain <img>, not next/image: these are already correctly sized renders served from our own
-    // route handler, so the optimizer would only add a second cache in front of a cache.
-    <img
-      src={thumbnailUrl(cid)}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      onError={() => setFailed(true)}
-      className="h-full w-full object-cover"
+    <LibraryModelPreview
+      key={cid ?? seed}
+      title={alt}
+      src={cid ? thumbnailUrl(cid) : undefined}
+      modelUrl={cid ? gatewayUrl(cid) : undefined}
     />
   );
 }

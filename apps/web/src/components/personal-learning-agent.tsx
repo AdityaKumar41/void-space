@@ -1,5 +1,6 @@
 'use client';
 import { ModelPicker } from './model-picker';
+import { LibraryModelPreview } from './library-model-preview';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -161,7 +162,7 @@ export function PersonalLearningAgent() {
     enabled: !!model,
     retry: false,
     queryFn: ({ signal }) =>
-      apiFetch<{ item: { title: string } }>(
+      apiFetch<{ item: { title: string; thumbnailUrl?: string | null; modelUrl?: string } }>(
         `/learning/model-picker/selected?reference=${encodeURIComponent(model)}`,
         { signal },
       ),
@@ -772,7 +773,17 @@ export function PersonalLearningAgent() {
                 ))}
                 {m.result?.models?.map((l) => (
                   <div className="agent-result" key={l.id}>
-                    <Link href={`/console/learn/library?model=${l.id}`}>{l.title}</Link>
+                    <Link
+                      className="agent-model-result"
+                      href={`/console/learn/library?model=${l.id}`}
+                    >
+                      <LibraryModelPreview
+                        title={l.title}
+                        modelUrl={`${API_PUBLIC_BASE}/learning/library/${l.id}/file`}
+                        src={`${API_PUBLIC_BASE}/learning/library/${l.id}/thumbnail`}
+                      />
+                      {l.title}
+                    </Link>
                   </div>
                 ))}
               </article>
@@ -846,7 +857,20 @@ export function PersonalLearningAgent() {
             <div className="agent-attachments" aria-label="Selected material">
               {model && (
                 <button type="button" className="agent-pill" onClick={() => chooseModel('')}>
-                  <BookOpen size={14} />
+                  <span className="model-picker-selected-preview">
+                    <LibraryModelPreview
+                      key={model}
+                      src={selectedModel.data?.item.thumbnailUrl?.replace(
+                        '/api/v1',
+                        API_PUBLIC_BASE,
+                      )}
+                      modelUrl={selectedModel.data?.item.modelUrl?.replace(
+                        '/api/v1',
+                        API_PUBLIC_BASE,
+                      )}
+                      title={selectedModel.data?.item.title ?? 'Selected model'}
+                    />
+                  </span>
                   {selectedModel.data?.item.title ?? 'Selected model'}
                   <X size={14} aria-label="Remove model" />
                 </button>
@@ -866,7 +890,7 @@ export function PersonalLearningAgent() {
             </div>
           )}
           {attachments && (
-            <div className="agent-drawer">
+            <div id="agent-attachments-panel" className="agent-drawer">
               <LessonSources
                 selected={sourceIds}
                 onChange={(ids) => {
@@ -880,7 +904,7 @@ export function PersonalLearningAgent() {
             </div>
           )}
           {settings && (
-            <div className="agent-drawer grid gap-3 sm:grid-cols-2">
+            <div id="agent-settings-panel" className="agent-drawer grid gap-3 sm:grid-cols-2">
               <label className="grid gap-2 text-xs">
                 Audience
                 <input
@@ -935,6 +959,7 @@ export function PersonalLearningAgent() {
                   type="button"
                   className="agent-compose-tool"
                   aria-expanded={attachments}
+                  aria-controls={attachments ? 'agent-attachments-panel' : undefined}
                   onClick={() => setAttachments(!attachments)}
                 >
                   <Link2 size={13} />
@@ -957,6 +982,8 @@ export function PersonalLearningAgent() {
                 <button
                   type="button"
                   className="agent-compose-tool"
+                  aria-expanded={settings}
+                  aria-controls={settings ? 'agent-settings-panel' : undefined}
                   onClick={() => setSettings(!settings)}
                 >
                   Lesson settings

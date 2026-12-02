@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Box, Check, Search, X, ArrowUpRight } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, API_PUBLIC_BASE } from '../lib/api';
 import { action } from './learning-ui';
+import { LibraryModelPreview } from './library-model-preview';
 interface Item {
+  thumbnailUrl?: string | null;
+  modelUrl?: string;
   reference: string;
   title: string;
   origin: 'private' | 'workspace';
@@ -26,12 +29,17 @@ export function ModelPicker({
     [search, setSearch] = useState(''),
     [term, setTerm] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => setTerm(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
   useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal();
+    if (open && !dialog.current?.open) {
+      dialog.current?.showModal();
+      if (window.matchMedia('(min-width: 701px) and (pointer: fine)').matches)
+        searchInput.current?.focus();
+    }
     if (!open && dialog.current?.open) dialog.current.close();
   }, [open]);
   const selected = useQuery({
@@ -66,7 +74,18 @@ export function ModelPicker({
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        <Box size={16} />
+        {value && selected.data ? (
+          <span className="model-picker-selected-preview">
+            <LibraryModelPreview
+              key={value}
+              src={selected.data.item.thumbnailUrl?.replace('/api/v1', API_PUBLIC_BASE)}
+              modelUrl={selected.data.item.modelUrl?.replace('/api/v1', API_PUBLIC_BASE)}
+              title={selected.data.item.title}
+            />
+          </span>
+        ) : (
+          <Box size={16} />
+        )}
         <span>{selected.data?.item.title ?? (value ? 'Selected model' : 'Choose a model')}</span>
         <Search size={14} />
       </button>
@@ -97,7 +116,7 @@ export function ModelPicker({
         <div className="model-picker-search">
           <Search size={18} />
           <input
-            autoFocus
+            ref={searchInput}
             aria-label="Search models"
             type="search"
             value={search}
@@ -162,9 +181,12 @@ export function ModelPicker({
                 setOpen(false);
               }}
             >
-              <span className="model-picker-icon">
-                <Box size={26} strokeWidth={1.3} />
-              </span>
+              <LibraryModelPreview
+                key={item.reference}
+                src={item.thumbnailUrl?.replace('/api/v1', API_PUBLIC_BASE)}
+                modelUrl={item.modelUrl?.replace('/api/v1', API_PUBLIC_BASE)}
+                title={item.title}
+              />
               <strong>{item.title}</strong>
               <span>{item.ownerLabel}</span>
               {item.license && <small>{item.license}</small>}

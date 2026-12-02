@@ -1,0 +1,164 @@
+[
+  {
+    "id": "VS01",
+    "title": "Confirm production gaps and release boundaries",
+    "stream": "Product and editor",
+    "due": 3,
+    "effort": 2.0,
+    "dependencies": "None",
+    "done": "Every agreed capability has evidence, a gap, an owner role and an acceptance test; current source distinguished from historical plans"
+  },
+  {
+    "id": "VS02",
+    "title": "Establish secure staging and release pipeline",
+    "stream": "Backend and infrastructure",
+    "due": 7,
+    "effort": 3.0,
+    "dependencies": "VS01",
+    "done": "Isolated staging, HTTPS, secrets, migrations/RLS, health checks, deployment/rollback automation and budget alerts work"
+  },
+  {
+    "id": "VS03",
+    "title": "Remove single-host upload staging dependency",
+    "stream": "Backend and infrastructure",
+    "due": 7,
+    "effort": 3.0,
+    "dependencies": "VS01",
+    "done": "API and worker on different hosts complete the same staged upload; retries and cleanup preserve original bytes and authorisation"
+  },
+  {
+    "id": "VS04",
+    "title": "Complete owned libraries and durable imports",
+    "stream": "Product and editor",
+    "due": 15,
+    "effort": 3.0,
+    "dependencies": "VS01, VS03",
+    "done": "Search, versions, attribution, licence eligibility and authorised downloads work; provider outage does not break retained imports"
+  },
+  {
+    "id": "VS05",
+    "title": "Qualify and integrate text/vision and images",
+    "stream": "AI and integrations",
+    "due": 15,
+    "effort": 3.0,
+    "dependencies": "VS01, VS02",
+    "done": "Two text/vision candidates evaluated; chosen model and image pipeline pinned; structured outputs, provenance and human review enforced; samples by Day 7"
+  },
+  {
+    "id": "VS06",
+    "title": "Integrate 3D generation and model ingestion",
+    "stream": "AI and integrations",
+    "due": 15,
+    "effort": 4.0,
+    "dependencies": "VS02, VS03, VS05",
+    "done": "Text/reference-image jobs return validated GLB, preview, metadata and a private library revision; failures/cancellation/retries work; first sample by Day 7"
+  },
+  {
+    "id": "VS07",
+    "title": "Add multilingual narration, dictation and voice tutor",
+    "stream": "AI and integrations",
+    "due": 15,
+    "effort": 4.0,
+    "dependencies": "VS02, VS05",
+    "done": "Capability-specific language matrix, streaming speech, interruption, transcript/text fallback, reusable narration and per-session usage records; first sample by Day 7"
+  },
+  {
+    "id": "VS08",
+    "title": "Finish human and AI annotation workflows",
+    "stream": "Product and editor",
+    "due": 15,
+    "effort": 3.0,
+    "dependencies": "VS04, VS05",
+    "done": "Surface pins, text edits, undo/redo, revision conflicts, AI proposal review and lesson reuse pass desktop/touch checks"
+  },
+  {
+    "id": "VS09",
+    "title": "Add simple object animation authoring",
+    "stream": "Product and editor",
+    "due": 15,
+    "effort": 3.0,
+    "dependencies": "VS08",
+    "done": "Existing clips plus move/rotate/scale keyframes with play, scrub, loop and save/reload; AI proposals reviewed; unsupported parts explained for single-mesh models"
+  },
+  {
+    "id": "VS10",
+    "title": "Complete lesson, study and presentation journeys",
+    "stream": "Product and editor",
+    "due": 15,
+    "effort": 3.0,
+    "dependencies": "VS04, VS05, VS08",
+    "done": "Images/3D/annotations/audio resolve from immutable releases; review, audience permissions, quizzes, progress/resume, fullscreen presentation and exports pass"
+  },
+  {
+    "id": "VS11",
+    "title": "Verify asset and lesson testnet licensing",
+    "stream": "Backend and infrastructure",
+    "due": 15,
+    "effort": 4.0,
+    "dependencies": "VS02, VS10",
+    "done": "Current registry deployed/configured; lesson-release licensing added; immutable fingerprint/terms/issuer recorded; confirmation, duplicate prevention, retry and status verified"
+  },
+  {
+    "id": "VS12",
+    "title": "Enforce generation controls and usage accounting",
+    "stream": "Backend and infrastructure",
+    "due": 15,
+    "effort": 2.0,
+    "dependencies": "VS05, VS06, VS07",
+    "done": "Fair per-user/institution quotas, persistent status, admission limits, cancellation, bounded retries, reconciliation and provider-cost usage records work"
+  },
+  {
+    "id": "VS13",
+    "title": "Verify security and institution permissions",
+    "stream": "Shared QA",
+    "due": 23,
+    "effort": 2.0,
+    "dependencies": "VS04, VS10, VS11",
+    "done": "Private/institution/public access, administrator MFA, upload checks, rate limits, takedown, deletion policy and audit retention reviewed; blockers fixed"
+  },
+  {
+    "id": "VS14",
+    "title": "Measure platform and generation capacity",
+    "stream": "Shared QA",
+    "due": 23,
+    "effort": 2.0,
+    "dependencies": "VS03, VS09, VS10, VS12",
+    "done": "Sustained 100-user load and separate 100-job modality bursts complete with no lost/duplicate work; queue wait, inference time and cost recorded"
+  },
+  {
+    "id": "VS15",
+    "title": "Exercise recovery and failover",
+    "stream": "Backend and infrastructure",
+    "due": 23,
+    "effort": 1.5,
+    "dependencies": "VS02, VS03, VS12",
+    "done": "Database/object restore, worker restart, queue failover and rollback rehearsed with measured RPO/RTO and written instructions"
+  },
+  {
+    "id": "VS16",
+    "title": "Run teacher/student and language acceptance",
+    "stream": "Shared QA",
+    "due": 23,
+    "effort": 2.0,
+    "dependencies": "VS07, VS09, VS10, VS13",
+    "done": "Reviewed representative classroom flows and language samples; quality gaps resolved or explicitly release-blocked; accessibility/touch checks recorded"
+  },
+  {
+    "id": "VS17",
+    "title": "Configure and verify public production",
+    "stream": "Backend and infrastructure",
+    "due": 30,
+    "effort": 2.0,
+    "dependencies": "VS11, VS13, VS14, VS15, VS16",
+    "done": "DNS/TLS, production OAuth, secrets, persistent stores, monitoring, migrations, smoke tests and rollback verified on real origin"
+  },
+  {
+    "id": "VS18",
+    "title": "Approve release and support handover",
+    "stream": "Shared QA",
+    "due": 30,
+    "effort": 1.5,
+    "dependencies": "VS17",
+    "done": "Known limitations accepted, critical blockers closed, owner/support/runbooks recorded and cost assumptions updated from qualification"
+  }
+]

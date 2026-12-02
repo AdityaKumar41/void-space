@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight,
@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  X,
   MessageCircle,
   Search,
   Settings,
@@ -54,14 +55,14 @@ const groups = [
   },
   {
     title: 'Manage',
-    items: [
-      { href: '/console/learn/institution', label: 'Institution', icon: ShieldCheck },
-      { href: '/console/learn/settings', label: 'Settings', icon: Settings },
-    ],
+    items: [{ href: '/console/learn/settings', label: 'Settings', icon: Settings }],
   },
 ];
 export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
   const ready = useClientReady();
+  const router = useRouter();
+  const main = useRef<HTMLElement>(null);
+  const previousPath = useRef<string | null>(null);
   const pathname = usePathname(),
     { session, memberships, switchTenant, signOut, can } = useSession(),
     [open, setOpen] = useState(false),
@@ -93,6 +94,8 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const focusable = () =>
       Array.from(
         aside.current?.querySelectorAll<HTMLElement>(
@@ -122,9 +125,18 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
       (previous ?? menu.current)?.focus();
     };
   }, [open]);
+  useEffect(() => {
+    const screen = window.matchMedia('(max-width: 700px)');
+    const closeOnDesktop = () => {
+      if (!screen.matches) setOpen(false);
+    };
+    screen.addEventListener('change', closeOnDesktop);
+    return () => screen.removeEventListener('change', closeOnDesktop);
+  }, []);
   const assetItems: { href: string; label: string; icon: typeof Boxes; permission: Permission }[] =
     [
       {
@@ -225,11 +237,18 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
                 : pathname.includes('/lessons/')
                   ? 'Learning session'
                   : 'Ask AI');
+  useEffect(() => {
+    if (previousPath.current !== null && previousPath.current !== pathname)
+      main.current?.focus({ preventScroll: true });
+    previousPath.current = pathname;
+  }, [pathname]);
   if (isLessonPlaygroundRoute(pathname))
     return (
       <div className="agent-workspace agent-playground-shell">
         <main
           id="main"
+          ref={main}
+          tabIndex={-1}
           aria-label={pathname.includes('/annotate') ? 'Annotation editor' : 'Lesson playground'}
         >
           {children}
@@ -258,7 +277,17 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
           <span>Void Space</span>
         </Link>
         <button
+          type="button"
+          className="agent-mobile-close"
+          aria-label="Close navigation"
+          onClick={() => setOpen(false)}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+        <button
           className="agent-collapse"
+          aria-expanded={!collapsed}
+          aria-controls="workspace-navigation"
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           onClick={() => setCollapsed(!collapsed)}
         >
@@ -268,7 +297,7 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
           className="agent-side-search"
           onSubmit={(e) => {
             e.preventDefault();
-            location.assign(
+            router.push(
               `${assetPage ? '/console/library' : pathname === '/console/catalog' ? '/console/catalog' : '/console/learn'}?q=${encodeURIComponent(search)}`,
             );
           }}
@@ -337,6 +366,7 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
               aria-label="Asset workspace"
               title={collapsed ? 'Asset workspace' : undefined}
               onClick={() => {
+                setOpen(false);
                 localStorage.setItem('void-workspace-mode', 'assets');
                 window.dispatchEvent(new Event('void-workspace-mode'));
               }}
@@ -365,9 +395,7 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
                     ? 'Administrator'
                     : profile.data.persona === 'teacher'
                       ? 'Teacher'
-                      : profile.data?.persona === 'student'
-                        ? 'Student'
-                        : 'Individual'}{' '}
+                      : 'Learner'}{' '}
                 · {session?.tenant.name}
               </span>
             </div>
@@ -413,7 +441,7 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
           >
             <Menu size={20} />
           </button>
-          <span>
+          <span className="agent-workspace-name">
             {assetPage ? 'Asset workspace' : (session?.tenant.name ?? 'Learning workspace')}
           </span>
           <span aria-hidden>/</span>
@@ -437,6 +465,8 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
         )}
         <main
           id="main"
+          ref={main}
+          tabIndex={-1}
           className={
             'agent-main' + (assetPage || pathname === '/console/models' ? ' agent-asset-page' : '')
           }

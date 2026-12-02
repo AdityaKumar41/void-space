@@ -1,9 +1,10 @@
+import { changeLessonAudience, dispatchLessonLicense } from './licensing';
+import { lessonLicenseTypeSchema } from '@void-space/types';
 import { sendAssetContent } from '../content/routes';
 import { sendPrivateFile } from '../../lib/private-files';
 import { readLearningFile, isLearningStoragePath } from '@void-space/db';
 import { lessonAnnotationRoutes } from './annotations';
 import { lessonPreview } from './preview';
-import { syncLessonListing } from './public';
 import { randomBytes } from 'node:crypto';
 
 import { resolve } from 'node:path';
@@ -58,7 +59,7 @@ const freshState = (section: string): StudyState => ({
   feedback: '',
 });
 const publicState = (s: StudyState) => {
-  const { events, ...safe } = s;
+  const { events: _events, ...safe } = s;
   return safe;
 };
 export async function lessonPlanRoutes(
@@ -316,7 +317,14 @@ export async function lessonPlanRoutes(
       db.lessonPlanRelease.findFirst({
         where: { planId: plan.id },
         orderBy: [{ reviewed: 'desc' }, { revision: 'desc' }],
-        select: { id: true, tenantId: true, revision: true, reviewed: true, visibility: true },
+        select: {
+          id: true,
+          tenantId: true,
+          revision: true,
+          reviewed: true,
+          visibility: true,
+          licensing: true,
+        },
       }),
     );
     return { plan: { ...plan, release } };
@@ -381,8 +389,15 @@ export async function lessonPlanRoutes(
         update: {},
       });
     });
+    await dispatchLessonLicense(producer, p.tenantId, release.id, release.licensing);
     return reply.code(201).send({
-      release: { id: release.id, tenantId: release.tenantId, revision: release.revision },
+      release: {
+        id: release.id,
+        tenantId: release.tenantId,
+        revision: release.revision,
+        visibility: release.visibility,
+        licensing: release.licensing,
+      },
     });
   });
   app.post('/learning/lesson-plans/:id/revise', auth, async (request, reply) => {
@@ -472,6 +487,7 @@ export async function lessonPlanRoutes(
           revision: z.number().int().min(0),
           review: lessonReviewSchema,
           visibility: z.enum(['private', 'institution', 'public']).default('private'),
+          licenseType: lessonLicenseTypeSchema.default('All-Rights-Reserved'),
         })
         .strict(),
       request.body,
@@ -497,12 +513,9 @@ export async function lessonPlanRoutes(
         where: { planId_revision: { planId: id, revision: plan.revision } },
       });
       if (existing?.reviewed) {
-        const r = await db.lessonPlanRelease.update({
-          where: { id: existing.id },
-          data: { visibility: input.visibility },
-        });
-        await syncLessonListing(db, r);
-        return r;
+        await db.$queryRaw`SELECT id FROM lesson_plan_releases WHERE id=${existing.id}::uuid FOR UPDATE`;
+        const latest = await db.lessonPlanRelease.findUniqueOrThrow({ where: { id: existing.id } });
+        return changeLessonAudience(db, latest, input.visibility, input.licenseType, env);
       }
       const releaseRevision = existing ? plan.revision + 1 : plan.revision;
       await db.lessonPlan.update({
@@ -518,14 +531,20 @@ export async function lessonPlanRoutes(
           definition: json(def),
           sourceExcerpts: json(excerpts),
           reviewed: true,
-          visibility: input.visibility,
+          visibility: 'private',
         },
       });
-      await syncLessonListing(db, created);
-      return created;
+      return changeLessonAudience(db, created, input.visibility, input.licenseType, env);
     });
+    await dispatchLessonLicense(producer, p.tenantId, release.id, release.licensing);
     return reply.code(201).send({
-      release: { id: release.id, tenantId: release.tenantId, revision: release.revision },
+      release: {
+        id: release.id,
+        tenantId: release.tenantId,
+        revision: release.revision,
+        visibility: release.visibility,
+        licensing: release.licensing,
+      },
     });
   });
   app.get('/learning/lesson-plans/releases/:id', auth, async (request) => {
@@ -550,6 +569,7 @@ export async function lessonPlanRoutes(
         ...(owner ? { planId: r.planId } : {}),
         reviewed: r.reviewed,
         visibility: r.visibility,
+        licensing: r.licensing,
         definition:
           owner && z.object({ present: z.literal('true') }).safeParse(request.query).success
             ? def

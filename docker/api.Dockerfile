@@ -36,6 +36,6 @@ RUN mkdir -p /var/lib/void-space/uploads/staging \
 USER void
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
-  CMD curl -fsS http://localhost:4000/api/v1/health || exit 1
+  CMD node /app/scripts/check-api-health.mjs
 
 CMD ["pnpm", "--filter", "@void-space/api", "start"]

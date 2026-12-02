@@ -1,5 +1,7 @@
 'use client';
 import Link from 'next/link';
+import { useListQuery } from '../lib/use-list-query';
+import { lessonFilter, matchesLessonFilter } from '../lib/list-query';
 import { useLearningProfile } from '../lib/learning-profile';
 import { Clock3, ArrowUpRight, Sparkles, Search, BookOpen } from 'lucide-react';
 import { LearningPathVisual } from './learning-path-visual';
@@ -8,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../lib/api';
-import { LearningLayout, Panel, Notice, control, action } from './learning-ui';
+import { LearningLayout, Panel, Notice, control, action, ListLoading } from './learning-ui';
 interface Listing {
   legacyLessons?: { id: string; title: string }[];
   plans: {
@@ -37,9 +39,10 @@ interface Listing {
 export function LessonHome() {
   const profile = useLearningProfile();
   const teacher = profile.data?.persona === 'teacher';
+  const { params, update } = useListQuery();
+  const search = params.get('q') ?? '';
+  const filter = lessonFilter(params.get('filter'));
   const router = useRouter(),
-    [search, setSearch] = useState(''),
-    [filter, setFilter] = useState('all'),
     [importId, setImportId] = useState(''),
     [busy, setBusy] = useState(''),
     [error, setError] = useState(''),
@@ -51,9 +54,17 @@ export function LessonHome() {
   useEffect(() => {
     localStorage.setItem('void-workspace-mode', 'learning');
     window.dispatchEvent(new Event('void-workspace-mode'));
-    setSearch(new URLSearchParams(location.search).get('q') ?? '');
     setReady(true);
   }, []);
+  const plans = q.data?.plans.filter((p) => matchesLessonFilter(p, search, filter)) ?? [];
+  const shared =
+    filter === 'drafts' || filter === 'published'
+      ? []
+      : (q.data?.shared.filter((s) =>
+          s.title.toLowerCase().includes(search.trim().toLowerCase()),
+        ) ?? []);
+  const count = plans.length + shared.length;
+  const clearFilters = () => update({ q: null, filter: null });
   async function example(key: string) {
     setBusy(key);
     setError('');
@@ -72,7 +83,7 @@ export function LessonHome() {
       title={teacher ? 'Teaching materials' : 'Lessons'}
       description={
         teacher
-          ? 'Prepare, review and share lessons for your institution.'
+          ? 'Prepare, review and share lessons for your learners.'
           : 'Create a lesson around an asset or an idea. Study it and keep what you learn.'
       }
     >
@@ -146,13 +157,17 @@ export function LessonHome() {
           <input
             className={control}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => update({ q: e.target.value })}
             placeholder="Search your lessons"
           />
         </label>
         <label className="lesson-shelf-filter">
           <span>Show</span>
-          <select className={control} value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <select
+            className={control}
+            value={filter}
+            onChange={(e) => update({ filter: e.target.value === 'all' ? null : e.target.value })}
+          >
             <option value="all">All lessons</option>
             <option value="drafts">Drafts</option>
             <option value="published">Published</option>
@@ -160,123 +175,129 @@ export function LessonHome() {
           </select>
         </label>
       </div>
-      {q.isPending && <Notice>Loading your lessons…</Notice>}
-      {filter !== 'drafts' && filter !== 'published' && !!q.data?.shared.length && (
+      {q.isPending && <ListLoading label="Loading your lessons…" />}
+      {q.data && !q.error && (
+        <p className="learning-results-count" role="status" aria-atomic="true">
+          {count} {count === 1 ? 'lesson' : 'lessons'}
+          {search.trim()
+            ? ` matching “${search.trim()}”`
+            : filter === 'all'
+              ? ' in this view'
+              : ` in ${filter === 'shared' ? 'Shared with me' : filter}`}
+        </p>
+      )}
+      {shared.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">
             {teacher ? 'Shared teaching materials' : 'Continue learning'}
           </h2>
           <div className="learning-lesson-grid">
-            {q.data.shared
-              .filter((s) => s.title.toLowerCase().includes(search.toLowerCase()))
-              .map((s) => (
-                <Link
-                  className="learning-lesson-card"
-                  key={s.id}
-                  href={`/console/learn/lessons/${s.id}?tenant=${s.tenantId}`}
-                >
-                  <LessonCover kind={s.preview?.kind} title={s.title} />
-                  <div className="learning-lesson-card-copy">
-                    <span className="font-semibold">{s.title}</span>
-                    <span className="text-sm text-ink-dim">
-                      {teacher
-                        ? 'Lesson resource'
-                        : s.completed === s.total
-                          ? 'Recap ready'
-                          : `${s.completed}/${s.total} sections`}{' '}
-                      · {s.durationMinutes} min
-                    </span>
-                    {!teacher && (
-                      <progress
-                        aria-label={`${s.title} completion`}
-                        value={s.completed}
-                        max={s.total}
-                      />
-                    )}
-                    <span className="learning-card-action">
-                      {teacher ? 'Open material' : 'Continue learning'} <ArrowUpRight size={16} />
-                    </span>
-                  </div>
-                </Link>
-              ))}
+            {shared.map((s) => (
+              <Link
+                className="learning-lesson-card"
+                key={s.id}
+                href={`/console/learn/lessons/${s.id}?tenant=${s.tenantId}`}
+              >
+                <LessonCover kind={s.preview?.kind} title={s.title} />
+                <div className="learning-lesson-card-copy">
+                  <span className="font-semibold">{s.title}</span>
+                  <span className="text-sm text-ink-dim">
+                    {teacher
+                      ? 'Lesson resource'
+                      : s.completed === s.total
+                        ? 'Recap ready'
+                        : `${s.completed}/${s.total} sections`}{' '}
+                    · {s.durationMinutes} min
+                  </span>
+                  {!teacher && (
+                    <progress
+                      aria-label={`${s.title} completion`}
+                      value={s.completed}
+                      max={s.total}
+                    />
+                  )}
+                  <span className="learning-card-action">
+                    {teacher ? 'Open material' : 'Continue learning'} <ArrowUpRight size={16} />
+                  </span>
+                </div>
+              </Link>
+            ))}
           </div>
         </section>
       )}
       {filter !== 'shared' && (
         <section className="space-y-3">
           <div className="learning-lesson-grid">
-            {q.data?.plans
-              .filter(
-                (p) =>
-                  p.title.toLowerCase().includes(search.toLowerCase()) &&
-                  (filter !== 'drafts' ||
-                    !p.releases.some((r) => r.reviewed && r.revision === p.revision)) &&
-                  (filter !== 'published' || p.releases.some((r) => r.reviewed)),
-              )
-              .map((p) => (
-                <article key={p.id} className="learning-lesson-card">
-                  <LessonCover kind={p.preview?.kind} title={p.title} />
-                  <div className="learning-lesson-card-copy">
-                    <h3 className="font-semibold">{p.title}</h3>
-                    {p.preview && <p className="learning-card-summary">{p.preview.summary}</p>}
-                    <span className="text-xs text-ink-dim">
-                      {p.releases.find((r) => r.reviewed)?.visibility === 'public'
-                        ? 'Public to everyone'
-                        : p.releases.find((r) => r.reviewed)?.visibility === 'institution'
-                          ? 'Institution-only'
-                          : 'Private'}
-                    </span>
-                    <p className="mt-1 text-sm text-ink-dim">
-                      {p.releases.some((r) => r.reviewed)
-                        ? `Published${p.releases[0]!.revision !== p.revision ? ' · newer draft' : ''}`
-                        : 'Private lesson'}
-                    </p>
-                    <div className="learning-card-meta">
-                      {p.preview && (
-                        <>
-                          <span>
-                            <Clock3 size={14} />
-                            {p.preview.durationMinutes} min
-                          </span>
-                          <span>
-                            {p.preview.componentCount
-                              ? `${p.preview.componentCount} components`
-                              : `${p.preview.sectionCount} steps`}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    <Link href={`/console/learn/drafts/${p.id}`} className="learning-card-action">
-                      Open lesson <ArrowUpRight size={16} />
-                    </Link>
+            {plans.map((p) => (
+              <article key={p.id} className="learning-lesson-card">
+                <LessonCover kind={p.preview?.kind} title={p.title} />
+                <div className="learning-lesson-card-copy">
+                  <h3 className="font-semibold">{p.title}</h3>
+                  {p.preview && <p className="learning-card-summary">{p.preview.summary}</p>}
+                  <span className="text-xs text-ink-dim">
+                    {p.releases.find((r) => r.reviewed)?.visibility === 'public'
+                      ? 'Public to everyone'
+                      : p.releases.find((r) => r.reviewed)?.visibility === 'institution'
+                        ? 'Institution-only'
+                        : 'Private'}
+                  </span>
+                  <p className="mt-1 text-sm text-ink-dim">
+                    {p.releases.some((r) => r.reviewed)
+                      ? `Published${p.releases[0]!.revision !== p.revision ? ' · newer draft' : ''}`
+                      : 'Private lesson'}
+                  </p>
+                  <div className="learning-card-meta">
+                    {p.preview && (
+                      <>
+                        <span>
+                          <Clock3 size={14} />
+                          {p.preview.durationMinutes} min
+                        </span>
+                        <span>
+                          {p.preview.componentCount
+                            ? `${p.preview.componentCount} components`
+                            : `${p.preview.sectionCount} steps`}
+                        </span>
+                      </>
+                    )}
                   </div>
-                </article>
-              ))}
+                  <Link href={`/console/learn/drafts/${p.id}`} className="learning-card-action">
+                    Open lesson <ArrowUpRight size={16} />
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
-          {q.data &&
-            !q.data.plans.some(
-              (p) =>
-                p.title.toLowerCase().includes(search.toLowerCase()) &&
-                (filter !== 'drafts' ||
-                  !p.releases.some((r) => r.reviewed && r.revision === p.revision)) &&
-                (filter !== 'published' || p.releases.some((r) => r.reviewed)),
-            ) && (
-              <Panel>
-                <BookOpen size={24} />
-                <h3 className="font-semibold">
-                  {search || filter !== 'all'
-                    ? 'No lessons match this view'
-                    : 'Start with something you want to explain'}
-                </h3>
-                <p className="text-ink-dim">
-                  {search || filter !== 'all'
-                    ? 'Try another search or show all lessons.'
-                    : 'Tell the agent what you want to teach. You can review and change every section before sharing.'}
-                </p>
-              </Panel>
-            )}
         </section>
       )}
+      {q.data &&
+        !q.error &&
+        count === 0 &&
+        (search.trim() || filter !== 'all' || q.data.plans.length + q.data.shared.length > 0) && (
+          <Panel>
+            <BookOpen size={24} aria-hidden="true" />
+            <h3 className="font-semibold">
+              {filter === 'shared' && !search.trim()
+                ? 'No lessons have been shared with you yet'
+                : 'No lessons match this view'}
+            </h3>
+            <p className="text-ink-dim">
+              {filter === 'shared' && !search.trim()
+                ? 'Open a lesson code from your teacher, or explore public lessons.'
+                : 'Try a different subject or clear your filters to see all your lessons.'}
+            </p>
+            <div className="learning-inline-actions">
+              <button type="button" className={action} onClick={clearFilters}>
+                Clear filters
+              </button>
+              {filter === 'shared' && (
+                <Link className={action} href="/console/learn/join">
+                  Open a lesson code
+                </Link>
+              )}
+            </div>
+          </Panel>
+        )}
       {!!q.data?.legacyLessons?.length && (
         <details className="lesson-options">
           <summary>Import a saved lesson</summary>

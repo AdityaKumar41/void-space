@@ -87,7 +87,7 @@ it('keeps all AI work private and paginates without returning prompts or answer 
   expect((await call(`/learning/agent/threads/${thread.id}`)).json().tasks).toHaveLength(1);
 });
 it('derives institution teaching access from membership, while personal learners stay individual', async () => {
-  expect((await call('/learning/workspace/profile')).json().persona).toBe('individual');
+  expect((await call('/learning/workspace/profile')).json().persona).toBe('learner');
   const teacher = cookieHeader(
     (await login(ctx.app, DEMO.users.auroraCreator)).cookies,
     'vs_access',
@@ -97,7 +97,7 @@ it('derives institution teaching access from membership, while personal learners
   await withTenant(tenant, (db) =>
     db.tenant.update({ where: { id: tenant }, data: { kind: 'organization' } }),
   );
-  expect((await call('/learning/workspace/profile')).json().persona).toBe('student');
+  expect((await call('/learning/workspace/profile')).json().persona).toBe('learner');
 });
 
 it('loads older conversations without crossing accounts', async () => {

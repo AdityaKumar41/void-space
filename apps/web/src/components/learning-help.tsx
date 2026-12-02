@@ -24,7 +24,7 @@ const steps = [
     title: 'Choose who can learn',
     icon: Share2,
     href: '/console/learn',
-    text: 'Study privately, invite selected people, share with your institution, or publish for everyone. Review facts, answers, visuals and rights before publishing. Finish a lesson for a recap and export options.',
+    text: 'Study privately, invite selected people, or publish for everyone. Review facts, answers, visuals and rights before publishing. Finish a lesson for a recap and export options.',
   },
 ];
 export default function HelpPage() {
@@ -53,8 +53,8 @@ export default function HelpPage() {
         ))}
       </div>
       <p className="text-sm text-ink-dim">
-        Models and source documents start private. Switching workspace changes which institution’s
-        content you can access.{' '}
+        Models and source documents start private. Your personal workspace controls which content
+        you can access.{' '}
         <Link href="/console/learn/settings" className="underline">
           Manage your account
         </Link>

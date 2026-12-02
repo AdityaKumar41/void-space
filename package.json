@@ -63,7 +63,12 @@
       "tailwindcss>postcss-selector-parser": "^6.1.5",
       "json-schema-resolver@3>fast-uri": "^3.1.9",
       "ajv@8>fast-uri": "^3.1.9",
-      "@prisma/config>effect": "^3.22.1"
+      "@prisma/config>effect": "^3.22.1",
+      "cross-spawn": "7.1.0",
+      "deepmerge-ts": "8.0.2",
+      "image-size": "2.0.3",
+      "glob@10.5.0": "14.0.6",
+      "glob>minimatch": "11.0.10"
     }
   }
 }

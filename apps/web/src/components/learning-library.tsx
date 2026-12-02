@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { lessonTemplate, type LearningActivity } from '@void-space/types';
 import type { CaptureLearningViews } from '../lib/model-learning-views';
 import { AnnotationAgentPanel } from './annotation-agent-panel';
+import { useListQuery } from '../lib/use-list-query';
 import { LibraryModelPreview } from './library-model-preview';
 import { apiFetch, API_PUBLIC_BASE } from '../lib/api';
 import { LearningLayout, Panel, Notice, action, control } from './learning-ui';
@@ -54,6 +55,7 @@ interface Model {
       license: string;
       url: string;
       aiUseAllowed?: boolean;
+      thumbnail?: string | null;
     };
     viewsSourceId?: string;
     size: number;
@@ -69,6 +71,8 @@ export function LearningLibrary({
   studyModelId,
 }: { editorModelId?: string; studyModelId?: string } = {}) {
   const editor = !!editorModelId;
+  const { params, update: updateQuery } = useListQuery();
+  const search = params.get('q') ?? '';
   const router = useRouter();
   const [id, setId] = useState(editorModelId ?? studyModelId ?? ''),
     [selected, setSelected] = useState<string | null>(null),
@@ -90,7 +94,6 @@ export function LearningLibrary({
     [isolated, setIsolated] = useState<string | null>(null),
     [mode, setMode] = useState<'explore' | 'annotate'>(editor ? 'annotate' : 'explore'),
     [unplaced, setUnplaced] = useState<string[]>([]),
-    [search, setSearch] = useState(''),
     [pendingModel, setPendingModel] = useState<string | null>(null),
     [showHistory, setShowHistory] = useState(false);
   const loaded = useRef('');
@@ -342,7 +345,7 @@ export function LearningLibrary({
                   aria-label="Search your models"
                   placeholder="Find a model…"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => updateQuery({ q: e.target.value })}
                 />
               </label>
               <label className={action + ' cursor-pointer'}>
@@ -467,11 +470,12 @@ export function LearningLibrary({
                   >
                     <LibraryModelPreview
                       key={m.metadata.viewsSourceId ?? m.id}
+                      modelUrl={`${API_PUBLIC_BASE}/learning/library/${m.id}/file`}
                       title={m.title}
                       src={
                         m.metadata.viewsSourceId
                           ? `${API_PUBLIC_BASE}/learning/library/${m.id}/thumbnail?v=${m.metadata.viewsSourceId}`
-                          : undefined
+                          : (m.metadata.provenance?.thumbnail ?? undefined)
                       }
                     />
                     <strong>{m.title}</strong>
@@ -484,7 +488,7 @@ export function LearningLibrary({
                     <small>Private · {m.metadata.labelsReviewed ? 'Reviewed' : 'Draft'}</small>
                   </button>
                 ))}
-              {q.data && !q.data.models.length && (
+              {q.data && !q.error && !q.data.models.length && (
                 <Panel>
                   <Box size={32} />
                   <h2 className="text-lg font-semibold">Bring learning into 3D</h2>
@@ -496,7 +500,19 @@ export function LearningLibrary({
               {!!q.data?.models.length &&
                 !q.data?.models.some((m) =>
                   m.title.toLowerCase().includes(search.toLowerCase()),
-                ) && <p>No matching models.</p>}
+                ) && (
+                  <div className="learning-list-empty" role="status">
+                    <h2>No models match this search</h2>
+                    <p>Try another model name or clear your search.</p>
+                    <button
+                      type="button"
+                      className={action}
+                      onClick={() => updateQuery({ q: null })}
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )}
             </aside>
           )}
           {id && !model && (

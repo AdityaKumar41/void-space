@@ -1,4 +1,7 @@
 'use client';
+import { LessonLicenseStatus, LessonLicenseTerms } from './lesson-license';
+import { type LessonLicense, type LessonLicenseType } from '@void-space/types';
+import { useLearningProfile } from '../lib/learning-profile';
 import Link from 'next/link';
 import { LessonSectionMark } from './lesson-section-mark';
 import { LessonPresentationControls } from './lesson-presentation-controls';
@@ -31,6 +34,7 @@ interface Release {
   owner: boolean;
   reviewed: boolean;
   visibility: 'private' | 'institution' | 'public';
+  licensing?: LessonLicense | null;
   definition: LessonPlan;
   sourceExcerpts: {
     sourceId: string;
@@ -47,6 +51,8 @@ interface Task {
   result?: { format: string };
 }
 export function LessonPlanPlayer({ id }: { id: string }) {
+  const profile = useLearningProfile();
+  const [licenseType, setLicenseType] = useState<LessonLicenseType>('All-Rights-Reserved');
   const [tenant, setTenant] = useState(''),
     [present, setPresent] = useState(false),
     [presenterTools, setPresenterTools] = useState(false),
@@ -85,6 +91,10 @@ export function LessonPlanPlayer({ id }: { id: string }) {
       ),
     enabled: !!tenant,
     retry: false,
+    refetchInterval: (query) =>
+      ['pending', 'revoking'].includes(query.state.data?.release.licensing?.status ?? '')
+        ? 2500
+        : false,
   });
   const shares = useQuery({
     queryKey: ['lesson-shares', id],
@@ -104,6 +114,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
   useEffect(() => {
     if (q.data) {
       setProgress(q.data.progress);
+      if (q.data.release.licensing) setLicenseType(q.data.release.licensing.licenseType);
       setSectionId((v) => v || q.data!.progress.state.currentSection);
     }
   }, [q.data]);
@@ -560,6 +571,34 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                 <summary>Export and sharing</summary>
                 <div className="space-y-4 pt-4">
                   <h2 className="text-lg font-semibold">Keep or share this lesson</h2>
+                  <LessonLicenseStatus license={r.licensing} />
+                  {r.owner && r.licensing?.status === 'pending' && (
+                    <button
+                      className={action}
+                      disabled={busy}
+                      onClick={() =>
+                        void work(async () => {
+                          await apiFetch(`/learning/lesson-plans/releases/${id}/visibility`, {
+                            method: 'PATCH',
+                            body: { visibility: 'private' },
+                          });
+                          await q.refetch();
+                        })
+                      }
+                    >
+                      Cancel public publication
+                    </button>
+                  )}
+                  {r.owner && r.reviewed && (
+                    <LessonLicenseTerms
+                      value={licenseType}
+                      onChange={setLicenseType}
+                      disabled={
+                        busy ||
+                        ['pending', 'active', 'revoking'].includes(r.licensing?.status ?? '')
+                      }
+                    />
+                  )}
                   {r.owner && r.reviewed && (
                     <label className="grid max-w-xl gap-2">
                       Lesson visibility
@@ -571,19 +610,47 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                           void work(async () => {
                             await apiFetch(`/learning/lesson-plans/releases/${id}/visibility`, {
                               method: 'PATCH',
-                              body: { visibility: e.target.value },
+                              body: { visibility: e.target.value, licenseType },
                             });
                             await q.refetch();
                           })
                         }
                       >
                         <option value="private">Private · explicit invitations only</option>
-                        <option value="institution">Institution-only · workspace members</option>
+                        {profile.data?.workspace.kind === 'organization' &&
+                          profile.data.persona === 'teacher' && (
+                            <option value="institution">
+                              Institution-only · workspace members
+                            </option>
+                          )}
                         <option value="public">Public to everyone</option>
                       </select>
                     </label>
                   )}
 
+                  {r.owner &&
+                    r.licensing &&
+                    (r.licensing.status === 'failed' ||
+                      (r.licensing.status === 'revoking' && r.licensing.error)) && (
+                      <button
+                        className={action}
+                        disabled={busy}
+                        onClick={() =>
+                          void work(async () => {
+                            await apiFetch(`/learning/lesson-plans/releases/${id}/visibility`, {
+                              method: 'PATCH',
+                              body: {
+                                visibility: r.licensing!.intent,
+                                licenseType: r.licensing!.licenseType,
+                              },
+                            });
+                            await q.refetch();
+                          })
+                        }
+                      >
+                        Retry licence transaction
+                      </button>
+                    )}
                   <div className="flex flex-wrap gap-3">
                     {[
                       ['pdf', 'student', 'Download personal PDF'],
@@ -626,6 +693,34 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                         'Preparing your file in the background…'
                       )}
                     </Notice>
+                  )}
+                  <LessonLicenseStatus license={r.licensing} />
+                  {r.owner && r.licensing?.status === 'pending' && (
+                    <button
+                      className={action}
+                      disabled={busy}
+                      onClick={() =>
+                        void work(async () => {
+                          await apiFetch(`/learning/lesson-plans/releases/${id}/visibility`, {
+                            method: 'PATCH',
+                            body: { visibility: 'private' },
+                          });
+                          await q.refetch();
+                        })
+                      }
+                    >
+                      Cancel public publication
+                    </button>
+                  )}
+                  {r.owner && r.reviewed && (
+                    <LessonLicenseTerms
+                      value={licenseType}
+                      onChange={setLicenseType}
+                      disabled={
+                        busy ||
+                        ['pending', 'active', 'revoking'].includes(r.licensing?.status ?? '')
+                      }
+                    />
                   )}
                   {r.owner && r.reviewed && (
                     <div className="space-y-3 border-t border-hairline pt-4">

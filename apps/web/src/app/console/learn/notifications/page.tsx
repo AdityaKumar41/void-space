@@ -2,3 +2,5 @@ import { LearningNotifications } from '../../../../components/learning-notificat
 export default function Page() {
   return <LearningNotifications />;
 }
+
+export const metadata = { title: 'Notifications — Void Space' };

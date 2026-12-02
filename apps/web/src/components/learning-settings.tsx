@@ -1,7 +1,7 @@
 'use client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { UserRound, FolderLock, Building2, LogOut } from 'lucide-react';
+import { UserRound, FolderLock, LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { signInWithEthereum } from '../lib/siwe';
@@ -16,7 +16,6 @@ import { ErrorNote, EmptyState, LoadingBlock } from '../components/ui/feedback';
 export function LearningSettings() {
   const { session, signOut } = useSession();
   const profile = useLearningProfile();
-  const institution = profile.data?.workspace.kind === 'organization';
   const client = useQueryClient();
   const toast = useToast();
   const wallets = useQuery({
@@ -76,6 +75,13 @@ export function LearningSettings() {
           <div>
             <h2>{session?.user.fullName}</h2>
             <p>{session?.user.email}</p>
+            <p>
+              {profile.data
+                ? profile.data.persona === 'teacher'
+                  ? 'Teacher · Personal teaching space'
+                  : 'Learner · Personal learning space'
+                : 'Loading your role…'}
+            </p>
           </div>
           <button onClick={() => void signOut().catch((e) => setError(e.message))}>
             <LogOut size={16} />
@@ -88,17 +94,6 @@ export function LearningSettings() {
             <div>
               <h2>Your private library</h2>
               <p>Models and sources you choose to use for learning.</p>
-            </div>
-          </Link>
-          <Link href="/console/learn/institution">
-            <Building2 size={25} />
-            <div>
-              <h2>{institution ? session?.tenant.name : 'Institution access'}</h2>
-              <p>
-                {institution
-                  ? 'Your institution lessons, role and workspace membership.'
-                  : 'Join with an invitation. Your personal work stays in its own workspace.'}
-              </p>
             </div>
           </Link>
         </div>

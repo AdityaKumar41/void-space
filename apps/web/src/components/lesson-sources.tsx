@@ -1,8 +1,9 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { UploadCloud, Link2, NotebookPen } from 'lucide-react';
 import { apiFetch, API_PUBLIC_BASE } from '../lib/api';
+import { useListQuery } from '../lib/use-list-query';
 import { Notice, action, control } from './learning-ui';
 interface Source {
   id: string;
@@ -22,6 +23,9 @@ export function LessonSources({
   selected: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const { params, update } = useListQuery();
+  const addPanelId = useId();
+  const notesHelpId = useId();
   const [title, setTitle] = useState(''),
     [text, setText] = useState(''),
     [error, setError] = useState(''),
@@ -31,7 +35,10 @@ export function LessonSources({
     [method, setMethod] = useState<'files' | 'links' | 'notes'>('files'),
     [open, setOpen] = useState(true),
     [adding, setAdding] = useState(false),
-    [search, setSearch] = useState('');
+    [localSearch, setLocalSearch] = useState(''),
+    [message, setMessage] = useState('');
+  const search = standalone ? (params.get('q') ?? '') : localSearch;
+  const setSearch = (value: string) => (standalone ? update({ q: value }) : setLocalSearch(value));
   const attach = (ids: string[]) => {
     const next = [...new Set([...selected, ...ids])];
     if (next.length > 20)
@@ -56,6 +63,7 @@ export function LessonSources({
   async function work(fn: () => Promise<void>) {
     setBusy(true);
     setError('');
+    setMessage('');
     try {
       await fn();
       await q.refetch();
@@ -78,18 +86,26 @@ export function LessonSources({
             <h2>Saved material</h2>
             <p>Select sources to use together in a lesson.</p>
           </div>
-          <button className={action} aria-expanded={adding} onClick={() => setAdding(!adding)}>
+          <button
+            type="button"
+            className={action}
+            disabled={busy}
+            aria-controls={addPanelId}
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+          >
             {adding ? 'Close add material' : 'Add material'}
           </button>
         </div>
       )}
       <div className="mt-4 space-y-4">
-        <div className="source-add-material" hidden={standalone && !adding}>
+        {error && <Notice error>{error}</Notice>}
+        {message && <Notice>{message}</Notice>}
+        <div id={addPanelId} className="source-add-material" hidden={standalone && !adding}>
           <p className="text-sm text-ink-dim">
             Attach notes, documents and public links to ground your drafts. Originals stay private;
             only reviewed excerpts appear in shared lessons. Scanned PDFs need a text layer.
           </p>
-          {error && <Notice error>{error}</Notice>}
 
           <div className="flex flex-wrap gap-2" role="group" aria-label="Add source method">
             {(['files', 'links', 'notes'] as const).map((m) => (
@@ -118,6 +134,7 @@ export function LessonSources({
                 className={control}
                 maxLength={200}
                 value={title}
+                disabled={busy}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
@@ -126,10 +143,16 @@ export function LessonSources({
               <textarea
                 className={control + ' min-h-28'}
                 maxLength={100000}
+                aria-describedby={notesHelpId}
                 value={text}
+                disabled={busy}
                 onChange={(e) => setText(e.target.value)}
               />
             </label>
+            <p id={notesHelpId} className="text-sm text-ink-dim">
+              Add at least 20 characters so your agent has enough context.{' '}
+              {text.trim().length.toLocaleString()} characters entered.
+            </p>
             <button
               className={action}
               disabled={busy || text.trim().length < 20}
@@ -143,6 +166,7 @@ export function LessonSources({
                     },
                   });
                   attach([r.source.id]);
+                  setMessage('Notes saved to your private material.');
                   setTitle('');
                   setText('');
                 })
@@ -199,6 +223,10 @@ export function LessonSources({
                     }
                     setUploads([]);
                     attach(attached);
+                    if (attached.length)
+                      setMessage(
+                        `${attached.length} ${attached.length === 1 ? 'file uploaded' : 'files uploaded'}. Material is being prepared for use.`,
+                      );
                     if (failures.length) setError(failures.join(' · '));
                   });
                 }}
@@ -219,6 +247,7 @@ export function LessonSources({
               <textarea
                 className={control}
                 value={links}
+                disabled={busy}
                 onChange={(e) => setLinks(e.target.value)}
                 placeholder="https://example.org/study-notes"
                 rows={3}
@@ -241,6 +270,11 @@ export function LessonSources({
                       .map((r) => r.url)
                       .join('\n'),
                   );
+                  const imported = result.results.filter((r) => r.sourceId).length;
+                  if (imported)
+                    setMessage(
+                      `${imported} ${imported === 1 ? 'link saved' : 'links saved'} to your private material.`,
+                    );
                   const errors = result.results.filter((r) => r.error);
                   if (errors.length)
                     setError(errors.map((r) => `${r.url}: ${r.error}`).join(' · '));
@@ -256,7 +290,6 @@ export function LessonSources({
             </p>
           ))}
         </div>
-        {error && standalone && !adding && <Notice error>{error}</Notice>}
         {(!!collections.data?.collections.length || selected.length > 0) && (
           <div className="source-collections">
             {' '}
@@ -297,6 +330,7 @@ export function LessonSources({
                       },
                     });
                     await collections.refetch();
+                    setMessage('Selection saved as a reusable source collection.');
                   })
                 }
               >
@@ -304,6 +338,14 @@ export function LessonSources({
               </button>
             </div>
           </div>
+        )}
+        {collections.error && (
+          <Notice error>
+            Saved collections could not load.{' '}
+            <button type="button" className="underline" onClick={() => void collections.refetch()}>
+              Try again
+            </button>
+          </Notice>
         )}
         {q.error && (
           <Notice error>
@@ -321,20 +363,39 @@ export function LessonSources({
           />
         </label>
         {q.isPending && <p role="status">Loading your material…</p>}
-        {q.data?.sources.length === 0 && (
+        {!q.error && q.data?.sources.length === 0 && (
           <div className="source-library-empty">
             <UploadCloud size={28} aria-hidden="true" />
             <h3>Your material belongs here</h3>
             <p>
               Add a document, paste notes or save links. Then select what your agent should use.
             </p>
+            {standalone && (
+              <button type="button" className={action} onClick={() => setAdding(true)}>
+                Add your first material
+              </button>
+            )}
           </div>
         )}
         {q.data &&
+          !q.error &&
           q.data.sources.length > 0 &&
           !q.data.sources.some((s) => s.title.toLowerCase().includes(search.toLowerCase())) && (
-            <p role="status">No sources match “{search}”. Try another search.</p>
+            <p role="status">
+              No sources match “{search}”.{' '}
+              <button type="button" className="underline" onClick={() => setSearch('')}>
+                Clear search
+              </button>
+            </p>
           )}
+        {selected.length > 0 && (
+          <p className="learning-selection-status" role="status">
+            {selected.length} of 20 sources selected.{' '}
+            <button type="button" className="underline" onClick={() => onChange([])}>
+              Clear selection
+            </button>
+          </p>
+        )}
         <div className="source-library-list">
           {q.data?.sources
             .filter((s) => s.title.toLowerCase().includes(search.toLowerCase()))
@@ -392,7 +453,7 @@ export function LessonSources({
                   </div>
                 )}
                 {s.error && (
-                  <p role="alert" className="text-sm text-red-400">
+                  <p role="alert" className="text-sm text-red-700">
                     {s.error}
                   </p>
                 )}

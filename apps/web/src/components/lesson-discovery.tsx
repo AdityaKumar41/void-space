@@ -1,4 +1,5 @@
 'use client';
+import { useListQuery } from '../lib/use-list-query';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -6,10 +7,11 @@ import Link from 'next/link';
 import { Compass, ArrowUpRight } from 'lucide-react';
 import { LessonCover } from './lesson-cover';
 import { apiFetch } from '../lib/api';
-import { LearningLayout, Notice, action, control } from './learning-ui';
+import { LearningLayout, Notice, action, control, ListLoading } from './learning-ui';
 export function LessonDiscovery() {
-  const [search, setSearch] = useState(''),
-    [busy, setBusy] = useState(''),
+  const { params, update } = useListQuery();
+  const search = params.get('q') ?? '';
+  const [busy, setBusy] = useState(''),
     [error, setError] = useState('');
   const router = useRouter();
   const q = useQuery({
@@ -38,15 +40,22 @@ export function LessonDiscovery() {
   return (
     <LearningLayout
       title="Discover lessons"
-      description="Public lessons from independent authors and institutions. Authors review their own material before sharing."
+      description="Public lessons from teachers and independent authors. Authors review their own material before sharing."
     >
       <label className="grid max-w-lg gap-2">
         Find a subject
-        <input className={control} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className={control} value={search} onChange={(e) => update({ q: e.target.value })} />
       </label>
       {error && <Notice error>{error}</Notice>}
-      {q.isPending && <Notice>Finding public lessons…</Notice>}
-      {q.error && <Notice error>{q.error.message}</Notice>}
+      {q.isPending && <ListLoading label="Finding public lessons…" />}
+      {q.error && (
+        <Notice error>
+          {q.error.message}{' '}
+          <button type="button" className={action} onClick={() => void q.refetch()}>
+            Try again
+          </button>
+        </Notice>
+      )}
       <section className="learning-lesson-grid">
         {q.data?.lessons
           .filter((l) => `${l.title} ${l.summary}`.toLowerCase().includes(search.toLowerCase()))
@@ -85,6 +94,7 @@ export function LessonDiscovery() {
           ))}
       </section>
       {q.data &&
+        !q.error &&
         !q.data.lessons.some((l) =>
           `${l.title} ${l.summary}`.toLowerCase().includes(search.toLowerCase()),
         ) && (
@@ -92,9 +102,15 @@ export function LessonDiscovery() {
             <Compass size={38} />
             <h2>{search ? 'No lessons match this subject' : 'Your next discovery is ahead.'}</h2>
             <p>
-              No public lessons have been shared yet. You can explore a complete example or open a
-              lesson code.
+              {search.trim()
+                ? 'Try a broader subject or clear your search to see all public lessons.'
+                : 'No public lessons have been shared yet. You can explore a complete example or open a lesson code.'}
             </p>
+            {search.trim() && (
+              <button type="button" className={action} onClick={() => update({ q: null })}>
+                Clear search
+              </button>
+            )}
             <Link href="/console/learn">
               Try an interactive lesson <ArrowUpRight size={16} />
             </Link>

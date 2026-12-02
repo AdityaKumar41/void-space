@@ -1,3 +1,4 @@
+import { processLessonLicense, failLessonLicense } from '../lib/lesson-license';
 import { syncPublicCatalogEntry } from '@void-space/db';
 /**
  * `chain-license` processor (SRS §3.9, FR-9.1–FR-9.6, FR-10.1).
@@ -41,6 +42,8 @@ export interface ChainLicenseDeps {
 }
 
 interface ChainLicensePayload extends JobPayload {
+  readonly lessonReleaseId?: string;
+  readonly licenseJobId?: string;
   readonly assetId?: string;
   readonly assetVersionId?: string;
   readonly ipfsCid?: string;
@@ -80,13 +83,24 @@ export function createChainLicenseProcessor(deps: ChainLicenseDeps) {
     });
 
     const assetId = job.data.assetId;
-    if (!assetId) throw new Error('chain-license job is missing assetId');
+    if (!assetId && !job.data.lessonReleaseId)
+      throw new Error('chain-license job is missing assetId');
 
     await ctx.markActive();
 
     try {
+      if (job.data.lessonReleaseId) {
+        const result = await processLessonLicense(
+          chain,
+          tenantId,
+          job.data.lessonReleaseId,
+          String(job.id),
+        );
+        await ctx.succeed(result);
+        return result;
+      }
       if (job.data.action === 'revoke') {
-        const result = await revoke(chain, tenantId, assetId, job.data.reason ?? 'unspecified');
+        const result = await revoke(chain, tenantId, assetId!, job.data.reason ?? 'unspecified');
         await ctx.succeed(result);
         return result;
       }
@@ -105,6 +119,8 @@ export function createChainLicenseProcessor(deps: ChainLicenseDeps) {
       // isTerminalFailure, which also keeps the row out of a permanent "will retry".
       const terminal = isTerminalFailure(error, ctx);
       await ctx.fail(error, terminal);
+      if (job.data.lessonReleaseId)
+        await failLessonLicense(tenantId, job.data.lessonReleaseId, String(job.id), terminal);
 
       if (terminal) {
         await withTenant(tenantId, (db) =>

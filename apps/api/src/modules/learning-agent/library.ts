@@ -99,6 +99,7 @@ export async function savePrivateLibraryModel(
     author: string;
     license: string;
     aiUseAllowed?: boolean;
+    thumbnail?: string | null;
   },
 ): Promise<{ id: string; title: string; metadata: Prisma.JsonValue | null; status: string }> {
   requirePrivateAuthor(p);

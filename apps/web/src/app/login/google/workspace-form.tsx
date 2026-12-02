@@ -13,7 +13,8 @@ interface CompleteResponse {
 
 export function GoogleWorkspaceForm({ next }: { next: string }) {
   const router = useRouter();
-  const [organizationName, setOrganizationName] = useState('');
+  const [persona, setPersona] = useState('learner');
+  const [ageBand, setAgeBand] = useState('');
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +25,7 @@ export function GoogleWorkspaceForm({ next }: { next: string }) {
     try {
       const result = await apiFetch<CompleteResponse>('/auth/google/complete', {
         method: 'POST',
-        body: { organizationName },
+        body: { persona, ageBand },
       });
       if (result.user?.tenants) rememberMemberships(result.user.tenants);
       router.replace(next);
@@ -45,16 +46,30 @@ export function GoogleWorkspaceForm({ next }: { next: string }) {
   return (
     <form className="mt-5 space-y-5" onSubmit={(event) => void submit(event)}>
       <label className="block">
-        <span className="text-[12px] tracking-[0.01em] text-ink-faint">Workspace name</span>
-        <input
-          className="mt-1.5 h-10 w-full rounded-control border border-hairline bg-surface px-3 text-[15px] text-ink transition-colors duration-150 ease-standard hover:border-hairline-strong focus:border-brand focus:outline-none"
-          value={organizationName}
-          onChange={(event) => setOrganizationName(event.target.value)}
-          minLength={2}
-          maxLength={120}
+        <span>Are you a teacher or a learner?</span>
+        <select
+          className="mt-2 w-full rounded-control border border-hairline p-3"
+          value={persona}
+          onChange={(event) => setPersona(event.target.value)}
+          disabled={busy}
+        >
+          <option value="learner">Learner</option>
+          <option value="teacher">Teacher</option>
+        </select>
+      </label>
+      <label className="block">
+        <span>Age range</span>
+        <select
+          className="mt-2 w-full rounded-control border border-hairline p-3"
+          value={ageBand}
+          onChange={(event) => setAgeBand(event.target.value)}
           required
-          autoFocus
-        />
+          disabled={busy}
+        >
+          <option value="">Choose your age range</option>
+          <option value="13-17">13–17</option>
+          <option value="18+">18 or older</option>
+        </select>
       </label>
       {error ? <ErrorNote message={error.message} code={error.code} /> : null}
       <button
@@ -62,7 +77,7 @@ export function GoogleWorkspaceForm({ next }: { next: string }) {
         type="submit"
         disabled={busy}
       >
-        {busy ? 'Creating…' : 'Create workspace'}
+        {busy ? 'Creating…' : 'Create personal space'}
       </button>
     </form>
   );

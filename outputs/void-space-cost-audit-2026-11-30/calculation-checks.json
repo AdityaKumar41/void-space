@@ -1,0 +1,49 @@
+{
+  "platformUSD": 29.858612,
+  "platformINR": 2756.165865076189,
+  "monthlyEquivalent": 29.4,
+  "alternatives": [
+    [
+      "Railway Pro reference",
+      26.881812000000004,
+      1.5767999999999998,
+      0.5,
+      0.8999999999999999,
+      29.858612
+    ],
+    [
+      "AWS Lightsail Mumbai",
+      24,
+      0,
+      0,
+      0.75,
+      24.75
+    ],
+    [
+      "GCP e2-medium Mumbai",
+      29.376791400000002,
+      11.33002048,
+      0,
+      0.75,
+      41.456811880000004
+    ],
+    [
+      "Azure B2s Central India",
+      32.704,
+      8.93,
+      0.2,
+      0.75,
+      42.584
+    ]
+  ],
+  "allIn": "Usage required",
+  "checks": [
+    "reference arithmetic",
+    "Pro minimum without double charge",
+    "Hobby minimum",
+    "unknown AI remains unknown",
+    "entered AI usage",
+    "voice arithmetic"
+  ],
+  "formulaErrors": []
+}

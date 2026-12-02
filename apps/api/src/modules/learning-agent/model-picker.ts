@@ -3,6 +3,21 @@ import { withTenant } from '@void-space/db';
 import { z } from 'zod';
 import { NotFoundError } from '../../lib/errors';
 const uuid = z.string().uuid();
+function privatePreview(id: string, metadata: unknown) {
+  const meta = metadata as { viewsSourceId?: string; provenance?: { thumbnail?: string } } | null;
+  return {
+    thumbnailUrl: meta?.viewsSourceId
+      ? `/api/v1/learning/library/${id}/thumbnail?v=${encodeURIComponent(meta.viewsSourceId)}`
+      : (meta?.provenance?.thumbnail ?? null),
+    modelUrl: `/api/v1/learning/library/${id}/file`,
+  };
+}
+function assetPreview(version: { ipfsCid: string | null } | null) {
+  return {
+    thumbnailUrl: version?.ipfsCid ? `/thumbnails/${version.ipfsCid}` : null,
+    modelUrl: version?.ipfsCid ? `/api/v1/content/${version.ipfsCid}` : undefined,
+  };
+}
 export async function modelPickerRoutes(app: FastifyInstance) {
   const auth = { preHandler: app.authenticate };
   app.get('/learning/model-picker/selected', auth, async (request, reply) => {
@@ -16,15 +31,29 @@ export async function modelPickerRoutes(app: FastifyInstance) {
       if (kind === 'private') {
         const source = await db.learningSource.findFirst({
           where: { id, ownerId: p.userId, mime: 'model/gltf-binary', status: 'ready' },
-          select: { title: true },
+          select: { title: true, metadata: true },
         });
-        return source ? { reference, title: source.title, origin: 'private' } : null;
+        return source
+          ? {
+              reference,
+              title: source.title,
+              origin: 'private',
+              ...privatePreview(id!, source.metadata),
+            }
+          : null;
       }
       const asset = await db.asset.findFirst({
         where: { id, status: { in: ['approved', 'published'] } },
-        select: { name: true },
+        select: { name: true, currentVersion: { select: { ipfsCid: true } } },
       });
-      return asset ? { reference, title: asset.name, origin: 'workspace' } : null;
+      return asset
+        ? {
+            reference,
+            title: asset.name,
+            origin: 'workspace',
+            ...assetPreview(asset.currentVersion),
+          }
+        : null;
     });
     if (!item) throw new NotFoundError('Accessible model');
     reply.header('Cache-Control', 'private, no-store');
@@ -55,18 +84,17 @@ export async function modelPickerRoutes(app: FastifyInstance) {
             status: 'ready',
             ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
           },
-          select: { id: true, title: true },
+          select: { id: true, title: true, metadata: true },
         });
         return {
-          items: rows
-            .slice(0, 24)
-            .map((r) => ({
-              reference: `private:${r.id}`,
-              title: r.title,
-              origin: 'private',
-              ownerLabel: 'Only you',
-              license: null,
-            })),
+          items: rows.slice(0, 24).map((r) => ({
+            reference: `private:${r.id}`,
+            title: r.title,
+            origin: 'private',
+            ownerLabel: 'Only you',
+            license: null,
+            ...privatePreview(r.id, r.metadata),
+          })),
           nextCursor: rows.length > 24 ? rows[23]!.id : null,
         };
       }
@@ -81,19 +109,20 @@ export async function modelPickerRoutes(app: FastifyInstance) {
         select: {
           id: true,
           name: true,
-          currentVersion: { select: { sourceLicense: true, sourceAttribution: true } },
+          currentVersion: {
+            select: { sourceLicense: true, sourceAttribution: true, ipfsCid: true },
+          },
         },
       });
       return {
-        items: rows
-          .slice(0, 24)
-          .map((r) => ({
-            reference: `asset:${r.id}`,
-            title: r.name,
-            origin: 'workspace',
-            ownerLabel: p.tenantName,
-            license: r.currentVersion?.sourceLicense ?? null,
-          })),
+        items: rows.slice(0, 24).map((r) => ({
+          reference: `asset:${r.id}`,
+          title: r.name,
+          origin: 'workspace',
+          ownerLabel: p.tenantName,
+          ...assetPreview(r.currentVersion),
+          license: r.currentVersion?.sourceLicense ?? null,
+        })),
         nextCursor: rows.length > 24 ? rows[23]!.id : null,
       };
     });

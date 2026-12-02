@@ -126,20 +126,16 @@ export function LearningLanding() {
             <h2>
               A space for you.
               <br />
-              Room for your institution.
+              Built for teachers and learners.
             </h2>
             <p>
-              Your models and drafts start private. Share a reviewed lesson with your institution,
-              selected people, or everyone.
+              Your models and drafts start private. Prepare teaching materials, learn at your own
+              pace, and share reviewed lessons with selected people or everyone.
             </p>
           </div>
           <div>
             <Link href="/learn/signup" className="learning-black-button">
-              For myself
-              <ArrowUpRight size={17} />
-            </Link>
-            <Link href="/learn/signup?type=institution" className="learning-outline">
-              For my institution
+              Start my personal space
               <ArrowUpRight size={17} />
             </Link>
           </div>

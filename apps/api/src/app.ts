@@ -344,7 +344,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   await app.register(learningWorkspaceRoutes, { prefix: '/api/v1' });
   await app.register(learningAgentRoutes, { prefix: '/api/v1', env, producer });
   await app.register(privateLibraryRoutes, { prefix: '/api/v1', env });
-  await app.register(publicLessonRoutes, { prefix: '/api/v1', env });
+  await app.register(publicLessonRoutes, { prefix: '/api/v1', env, producer });
   await app.register(lessonPlanRoutes, { prefix: '/api/v1', env, producer });
   await app.register(learningHubRoutes, { prefix: '/api/v1', env, producer });
   await app.register(commerceRoutes, { prefix: '/api/v1', env });

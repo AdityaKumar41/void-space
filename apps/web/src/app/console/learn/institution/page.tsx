@@ -8,8 +8,7 @@ import { useSession } from '../../../../lib/session';
 import { LearningLayout, Panel, Notice, action, control } from '../../../../components/learning-ui';
 export default function Page() {
   const client = useQueryClient();
-  const { can, switchTenant, session } = useSession(),
-    [name, setName] = useState(''),
+  const { can, session } = useSession(),
     [email, setEmail] = useState(''),
     [fullName, setFullName] = useState(''),
     [role, setRole] = useState('Learner'),
@@ -49,36 +48,11 @@ export default function Page() {
           <Panel>
             <h2 className="text-xl font-semibold">You’re in your personal workspace</h2>
             <p>
-              Create a separate institution workspace when you want to invite students and
-              educators. Your personal library, conversations and drafts stay private.
+              Void Space is your personal teaching and learning platform. Share reviewed lessons
+              with selected people or publish them for everyone.
             </p>
-            <label className="grid max-w-lg gap-2">
-              Institution name
-              <input
-                className={control}
-                value={name}
-                maxLength={120}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <button
-              className={action}
-              disabled={busy || name.trim().length < 2}
-              onClick={() =>
-                void work(async () => {
-                  const r = await apiFetch<{ workspace: { id: string } }>(
-                    '/learning/workspace/institution',
-                    { method: 'POST', body: { name } },
-                  );
-                  await switchTenant(r.workspace.id);
-                  location.assign('/console/learn/institution');
-                })
-              }
-            >
-              Create institution workspace
-            </button>
-            <Link className="inline-block underline" href="/learn/join-institution">
-              Accept an institution invitation
+            <Link className={action} href="/console/learn">
+              Open my lessons
             </Link>
           </Panel>
         ) : (

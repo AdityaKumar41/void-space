@@ -374,6 +374,7 @@ export async function sketchfabRoutes(
         uid,
         url: model.url,
         author: model.author,
+        thumbnail: model.thumbnail,
         license: model.license,
         aiUseAllowed: model.aiUseAllowed,
       });

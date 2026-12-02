@@ -21,6 +21,8 @@ packages/contracts/.contracts-state.json
 packages/contracts/.env*
 docker/certs
 screenshots
+outputs
+.shots
 docs/archive
 models
 *.log

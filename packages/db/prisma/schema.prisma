@@ -1552,6 +1552,7 @@ model LessonPlanRelease {
  sourceExcerpts Json @map("source_excerpts")
  reviewed Boolean @default(false)
  visibility String @default("private") @db.VarChar(20)
+ licensing Json?
  createdAt DateTime @default(now()) @map("created_at")
  tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade)
  owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)

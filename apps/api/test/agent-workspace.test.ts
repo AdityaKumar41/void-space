@@ -204,31 +204,19 @@ describe('AI-first workspace permissions and audiences', () => {
         )
       ).statusCode,
     ).toBe(200);
-    expect(
-      (
-        await call(
-          'PATCH',
-          `/learning/lesson-plans/releases/${releaseId}/visibility`,
-          { visibility: 'public' },
-          teacher,
-        )
-      ).statusCode,
-    ).toBe(200);
-    const publicView = await call('GET', `/learning/public-lessons/${releaseId}`, undefined, '');
-    expect(publicView.statusCode, publicView.body).toBe(200);
-    expect(publicView.body).not.toContain('correctIds');
-    expect(publicView.body).not.toContain('notes');
-    expect((await call('POST', `/learning/public-lessons/${releaseId}/open`, {})).statusCode).toBe(
-      200,
+    const licensing = await call(
+      'PATCH',
+      `/learning/lesson-plans/releases/${releaseId}/visibility`,
+      { visibility: 'public' },
+      teacher,
     );
+    expect(licensing.statusCode).toBe(
+      ctx.env.CONTRACT_ADDRESS && ctx.env.CHAIN_ID === 43113 ? 200 : 503,
+    );
+    // Public access now requires a confirmed digital licence, covered by lesson-licensing.test.
     expect(
-      (
-        await call(
-          'GET',
-          `/learning/lesson-plans/releases/${releaseId}?tenant=${DEMO_TENANT_IDS.aurora}`,
-        )
-      ).statusCode,
-    ).toBe(200);
+      (await call('GET', `/learning/public-lessons/${releaseId}`, undefined, '')).statusCode,
+    ).toBe(404);
     await call(
       'PATCH',
       `/learning/lesson-plans/releases/${releaseId}/visibility`,

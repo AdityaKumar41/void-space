@@ -30,5 +30,7 @@ RUN mkdir -p /var/lib/void-space/uploads \
   && addgroup -S void && adduser -S void -G void \
   && chown -R void:void /var/lib/void-space
 USER void
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD node /app/scripts/check-worker-health.mjs
 
 CMD ["pnpm", "--filter", "@void-space/worker", "start"]

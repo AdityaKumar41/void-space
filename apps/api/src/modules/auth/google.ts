@@ -23,7 +23,7 @@ import { recordAudit, withPlatform, withTenant } from '@void-space/db';
 
 import type { ApiEnv } from '../../env';
 import { ConflictError, ServiceUnavailableError, UnauthenticatedError } from '../../lib/errors';
-import { slugify, type AuthService, type AuthenticatedResult } from './service';
+import { loadMemberships, type AuthService, type AuthenticatedResult } from './service';
 import type { SessionRequestContext } from './sessions';
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -52,11 +52,14 @@ export interface GoogleSsoService {
   isConfigured(): boolean;
   /** The consent-screen URL plus the `state` value the caller must store. */
   startUrl(): { url: string; state: string };
-  exchangeCode(code: string, context: SessionRequestContext): Promise<AuthenticatedResult | OnboardingIdentity>;
+  exchangeCode(
+    code: string,
+    context: SessionRequestContext,
+  ): Promise<AuthenticatedResult | OnboardingIdentity>;
   /** Creates a workspace for a first-time SSO identity (FR-1.1 via SSO). */
   completeOnboarding(
     identity: OnboardingIdentity,
-    input: { organizationName: string; organizationSlug?: string | undefined },
+    input: { persona: 'teacher' | 'learner'; ageBand: '13-17' | '18+' },
     context: SessionRequestContext,
   ): Promise<AuthenticatedResult>;
 }
@@ -196,23 +199,23 @@ export function createGoogleSsoService(deps: GoogleSsoDeps): GoogleSsoService {
   /** Creates the workspace for a brand-new SSO identity and signs them in. */
   async function completeOnboarding(
     identity: OnboardingIdentity,
-    input: { organizationName: string; organizationSlug?: string | undefined },
+    input: { persona: 'teacher' | 'learner'; ageBand: '13-17' | '18+' },
     context: SessionRequestContext,
   ): Promise<AuthenticatedResult> {
-    const slug = slugify(input.organizationSlug ?? input.organizationName);
-    if (slug.length < 2) {
-      throw new ConflictError('Organization name must contain letters or digits', 'INVALID_SLUG');
-    }
-
-    const taken = await withPlatform((db) => db.tenant.findUnique({ where: { slug } }));
-    if (taken) throw new ConflictError('That organization URL is already taken', 'SLUG_TAKEN');
+    if ((await loadMemberships(identity.email)).length)
+      throw new ConflictError(
+        'This email already has an account. Sign in to continue.',
+        'ACCOUNT_EXISTS',
+      );
+    const slug = `personal-${randomUUID()}`;
+    const name = `${identity.fullName}'s learning`.slice(0, 120);
 
     const tenantId = randomUUID();
     const actorLabel = `${identity.fullName} <${identity.email}>`;
 
     const userId = await withTenant(tenantId, async (db) => {
       await db.tenant.create({
-        data: { id: tenantId, name: input.organizationName, slug, status: 'active' },
+        data: { id: tenantId, name, slug, status: 'active', kind: 'personal' },
       });
       await db.tenantSettings.create({
         data: {
@@ -230,13 +233,14 @@ export function createGoogleSsoService(deps: GoogleSsoDeps): GoogleSsoService {
           fullName: identity.fullName,
           // No password: this account signs in with Google only.
           googleId: identity.googleId,
+          learningProfile: { persona: input.persona, ageBand: input.ageBand, language: 'en' },
           status: 'active',
         },
         select: { id: true },
       });
 
       const role = await db.role.findUnique({
-        where: { name: 'TenantAdmin' },
+        where: { name: input.persona === 'teacher' ? 'Creator' : 'Learner' },
         select: { id: true },
       });
       if (!role) {
@@ -251,7 +255,7 @@ export function createGoogleSsoService(deps: GoogleSsoDeps): GoogleSsoService {
           entityId: tenantId,
           actorId: user.id,
           actorLabel,
-          afterState: { name: input.organizationName, slug, via: 'google_sso' },
+          afterState: { name, slug, persona: input.persona, via: 'google_sso' },
         },
         db,
       );

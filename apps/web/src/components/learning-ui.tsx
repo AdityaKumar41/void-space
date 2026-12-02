@@ -1,5 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
+import { Skeleton } from './ui/feedback';
 export const control =
   'min-h-11 rounded-lg border border-hairline bg-surface px-3 py-2 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50';
 export const action =
@@ -48,5 +49,23 @@ export function Panel({ children }: { children: ReactNode }) {
     <section className="space-y-4 rounded-xl border border-hairline bg-surface/40 p-5">
       {children}
     </section>
+  );
+}
+
+/** Reserve the shape of a list while loading; announce only its descriptive label. */
+export function ListLoading({ label }: { label: string }) {
+  return (
+    <div role="status" aria-busy="true" className="learning-list-loading">
+      <p>{label}</p>
+      <div className="learning-lesson-grid" aria-hidden="true">
+        {[0, 1, 2].map((item) => (
+          <div key={item} className="learning-loading-card">
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

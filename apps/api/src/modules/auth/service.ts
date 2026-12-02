@@ -118,9 +118,9 @@ export interface ChangePasswordInput {
 
 export interface AuthService {
   register(
-    input: RegisterInput,
+    input: RegisterInput & { ageBand?: string },
     context: SessionRequestContext,
-    mode?: 'learner',
+    mode?: 'learner' | 'teacher',
   ): Promise<AuthenticatedResult>;
   login(
     input: LoginInput,
@@ -384,11 +384,11 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
 
   // ------------------------------------------------------------------ register
   async function register(
-    input: RegisterInput,
+    input: RegisterInput & { ageBand?: string },
     context: SessionRequestContext,
-    mode?: 'learner',
+    mode?: 'learner' | 'teacher',
   ): Promise<AuthenticatedResult> {
-    if (mode === 'learner' && (await loadMemberships(input.email)).length)
+    if (mode && (await loadMemberships(input.email)).length)
       throw new ConflictError(
         'This email already has an account. Sign in to continue.',
         'ACCOUNT_EXISTS',
@@ -416,7 +416,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           name: input.organizationName,
           slug,
           status: 'active',
-          kind: mode === 'learner' ? 'personal' : 'organization',
+          kind: mode ? 'personal' : 'organization',
         },
       });
       await db.tenantSettings.create({
@@ -435,12 +435,17 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           fullName: input.fullName,
           passwordHash,
           status: 'active',
+          ...(mode
+            ? { learningProfile: { ageBand: input.ageBand, persona: mode, language: 'en' } }
+            : {}),
         },
         select: { id: true },
       });
 
       const role = await db.role.findUnique({
-        where: { name: mode === 'learner' ? 'Learner' : 'TenantAdmin' },
+        where: {
+          name: mode === 'teacher' ? 'Creator' : mode === 'learner' ? 'Learner' : 'TenantAdmin',
+        },
         select: { id: true },
       });
       if (!role) {
@@ -470,7 +475,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           entityId: user.id,
           actorId: user.id,
           actorLabel,
-          afterState: { email: input.email, role: mode === 'learner' ? 'Learner' : 'TenantAdmin' },
+          afterState: {
+            email: input.email,
+            role: mode === 'teacher' ? 'Creator' : mode === 'learner' ? 'Learner' : 'TenantAdmin',
+          },
         },
         db,
       );

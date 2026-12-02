@@ -7,7 +7,8 @@ import { Worker } from 'bullmq';
 import IORedis from 'ioredis';
 import pino from 'pino';
 
-import { withTenant } from '@void-space/db';
+import { prisma, withTenant } from '@void-space/db';
+import { startWorkerHealth } from './lib/health';
 import { dispatchLearningRun, startLearningDurableRuntime } from './learning/durable';
 import { createWorkerProducer } from './lib/producer';
 import { createAiEnrichmentProcessor } from './processors/ai-enrichment';
@@ -190,8 +191,20 @@ export async function main(): Promise<void> {
     'worker ready',
   );
 
+  const health = startWorkerHealth(async () => {
+    if (
+      connection.status !== 'ready' ||
+      workers.some((worker) => !worker.isRunning() || worker.isPaused())
+    )
+      throw new Error('queue consumers unavailable');
+    await Promise.all([connection.ping(), prisma.$queryRaw`SELECT 1`]);
+  });
+
   const shutdown = async (signal: string): Promise<void> => {
     logger.info(`${signal} received — shutting down`);
+    await new Promise<void>((resolve, reject) =>
+      health.close((error) => (error ? reject(error) : resolve())),
+    );
     await Promise.all(workers.map((worker) => worker.close()));
     if (harness)
       await new Promise<void>((resolve, reject) =>

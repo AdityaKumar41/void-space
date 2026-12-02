@@ -27,7 +27,7 @@ export default function Page() {
     return (
       <LearningLayout
         title="Teaching workspace"
-        description="Your institution membership provides teaching tools. Personal learning progress is shown for students and individual learners."
+        description="Your teacher account provides lesson creation, review and sharing tools. Learner accounts track personal study progress."
       >
         <Link className="agent-pill primary" href="/console/learn">
           Open teaching materials
@@ -39,8 +39,25 @@ export default function Page() {
       title="My progress"
       description="Your own learning history, saved across sessions. Practice feedback is formative, not a professional qualification."
     >
-      {q.isPending && <Notice>Loading your learning journey…</Notice>}
-      {q.error && <Notice error>{q.error.message}</Notice>}
+      {profile.error && (
+        <Notice error>
+          Your account role could not load.{' '}
+          <button type="button" className="underline" onClick={() => void profile.refetch()}>
+            Try again
+          </button>
+        </Notice>
+      )}
+      {!profile.error && (profile.isPending || (q.isFetching && !q.data)) && (
+        <Notice>Loading your learning journey…</Notice>
+      )}
+      {q.error && (
+        <Notice error>
+          {q.error.message}{' '}
+          <button type="button" className="underline" onClick={() => void q.refetch()}>
+            Try again
+          </button>
+        </Notice>
+      )}
       <div className="space-y-3">
         {q.data?.lessons.map((l) => (
           <Link
@@ -64,7 +81,7 @@ export default function Page() {
           </Link>
         ))}
       </div>
-      {q.data && !q.data.lessons.length && (
+      {q.data && !q.error && !q.data.lessons.length && (
         <div className="learning-empty">
           <Route size={38} />
           <h2>Your journey starts with one lesson.</h2>

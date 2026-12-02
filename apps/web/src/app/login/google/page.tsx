@@ -35,7 +35,7 @@ export default async function GoogleWorkspacePage({
             Create your workspace
           </h1>
           <p className="mt-1.5 text-[12px] tracking-[0.01em] text-ink-faint">
-            This Google account is new here. Name the workspace you will own.
+            Set up your personal teaching or learning space. For ages 13 and above.
           </p>
           <GoogleWorkspaceForm next={next} />
         </div>

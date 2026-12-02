@@ -25,11 +25,11 @@ import './learning-experience.css';
 export const metadata: Metadata = {
   title: 'Void Space — your personal learning agent',
   description:
-    'Create interactive lessons with your personal learning agent. Explore models, practise, and study independently or with your institution.',
+    'Create interactive lessons with your personal learning agent. Explore models, practise, and study at your own pace.',
   openGraph: {
     title: 'Void Space — your personal learning agent',
     description:
-      'Personal learning agents, interactive lessons and private model libraries for individuals and institutions.',
+      'Personal learning agents, interactive lessons and private model libraries for teachers and learners.',
     type: 'website',
   },
 };

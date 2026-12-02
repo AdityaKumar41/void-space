@@ -3,7 +3,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { LessonPlan } from '@void-space/types';
+import { LessonLicenseStatus } from './lesson-license';
+import type { LessonLicense, LessonPlan } from '@void-space/types';
 import { apiFetch, API_PUBLIC_BASE } from '../lib/api';
 import { Notice, action } from './learning-ui';
 const Visual = dynamic(() => import('./learning-visual'), { ssr: false });
@@ -13,12 +14,14 @@ export function PublicLearningLesson({ id }: { id: string }) {
   const q = useQuery({
     queryKey: ['public-lesson', id],
     queryFn: () =>
-      apiFetch<{ definition: LessonPlan; lesson: { title: string; tenantId: string } }>(
-        `/learning/public-lessons/${id}`,
-      ),
+      apiFetch<{
+        licensing?: LessonLicense;
+        definition: LessonPlan;
+        lesson: { title: string; tenantId: string };
+      }>(`/learning/public-lessons/${id}`),
     retry: false,
   });
-  const d = q.data?.definition,
+  const d = q.error ? undefined : q.data?.definition,
     s = d?.sections.find((s) => s.id === sectionId) ?? d?.sections[0];
   return (
     <main id="main" className="agent-workspace agent-onboarding">
@@ -36,6 +39,7 @@ export function PublicLearningLesson({ id }: { id: string }) {
               <p className="text-sm text-ink-dim">
                 {d.durationMinutes} minutes · {d.audience} · Reviewed by its author
               </p>
+              <LessonLicenseStatus license={q.data?.licensing} />
               <Link
                 className={action + ' inline-block'}
                 href={`/login?next=${encodeURIComponent(`/console/learn/discover?lesson=${id}`)}`}

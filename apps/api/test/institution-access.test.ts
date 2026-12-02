@@ -72,7 +72,7 @@ it('does not expose or switch to another same-email account without ownership pr
   const student = cookies(accepted);
   expect(
     (await request('GET', '/learning/workspace/profile', undefined, student)).json().persona,
-  ).toBe('student');
+  ).toBe('learner');
   expect(
     (
       await request(

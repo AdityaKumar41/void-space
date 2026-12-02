@@ -1,43 +1,28 @@
 import { sendAssetContent } from '../content/routes';
 import { sendPrivateFile } from '../../lib/private-files';
 
-import {
-  withTenant,
-  prisma,
-  isLearningStoragePath,
-  type TenantClient,
-  type Prisma,
-} from '@void-space/db';
+import { withTenant, prisma, isLearningStoragePath } from '@void-space/db';
 import { learnerLessonPlan, lessonPlanSchema } from '@void-space/types';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { ApiEnv } from '../../env';
 import { NotFoundError, ForbiddenError } from '../../lib/errors';
 import { requirePrivateAuthor } from '../learning-hub/access';
+import { changeLessonAudience, dispatchLessonLicense } from './licensing';
+import type { JobProducer } from '../../lib/jobs';
+import {
+  lessonLicenseTypeSchema,
+  readLessonLicense,
+  LESSON_LICENSE_TERMS,
+} from '@void-space/types';
 import { accessibleRelease } from './service';
-export async function syncLessonListing(
-  db: TenantClient,
-  release: Prisma.LessonPlanReleaseGetPayload<Record<string, never>>,
+export { syncLessonListing } from '@void-space/db';
+export async function publicLessonRoutes(
+  app: FastifyInstance,
+  { env, producer }: { env: ApiEnv; producer: JobProducer },
 ) {
-  if (release.reviewed && release.visibility === 'public') {
-    const d = lessonPlanSchema.parse(release.definition);
-    const data = {
-      tenantId: release.tenantId,
-      title: d.title,
-      summary: d.summary,
-      audience: d.audience,
-      durationMinutes: d.durationMinutes,
-      authorLabel: 'Reviewed by its author',
-    };
-    await db.publicLessonEntry.upsert({
-      where: { id: release.id },
-      create: { id: release.id, ...data },
-      update: data,
-    });
-  } else await db.publicLessonEntry.deleteMany({ where: { id: release.id } });
-}
-export async function publicLessonRoutes(app: FastifyInstance, { env }: { env: ApiEnv }) {
-  app.get('/learning/public-lessons', async (request) => {
+  app.get('/learning/public-lessons', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
     const { q } = z.object({ q: z.string().max(100).optional() }).parse(request.query);
     return {
       lessons: await prisma.publicLessonEntry.findMany({
@@ -54,7 +39,8 @@ export async function publicLessonRoutes(app: FastifyInstance, { env }: { env: A
       }),
     };
   });
-  app.get('/learning/public-lessons/:id', async (request) => {
+  app.get('/learning/public-lessons/:id', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params),
       entry = await prisma.publicLessonEntry.findUnique({ where: { id } });
     if (!entry) throw new NotFoundError('Public lesson');
@@ -64,6 +50,7 @@ export async function publicLessonRoutes(app: FastifyInstance, { env }: { env: A
     if (!release) throw new NotFoundError('Public lesson');
     return {
       lesson: entry,
+      licensing: readLessonLicense(release.licensing),
       definition: learnerLessonPlan(lessonPlanSchema.parse(release.definition)),
       sourceExcerpts: release.sourceExcerpts,
     };
@@ -99,8 +86,11 @@ export async function publicLessonRoutes(app: FastifyInstance, { env }: { env: A
       requirePrivateAuthor(request.principal!);
       const p = request.principal!,
         { id } = z.object({ id: z.string().uuid() }).parse(request.params),
-        { visibility } = z
-          .object({ visibility: z.enum(['private', 'institution', 'public']) })
+        { visibility, licenseType } = z
+          .object({
+            visibility: z.enum(['private', 'institution', 'public']),
+            licenseType: lessonLicenseTypeSchema.default('All-Rights-Reserved'),
+          })
           .strict()
           .parse(request.body);
       if (visibility === 'institution' && !p.permissions.includes('learning:manage'))
@@ -109,13 +99,48 @@ export async function publicLessonRoutes(app: FastifyInstance, { env }: { env: A
       if (existing.ownerId !== p.userId || !existing.reviewed)
         throw new ForbiddenError('Review and publish your lesson before changing its audience.');
       const release = await withTenant(p.tenantId, async (db) => {
-        const r = await db.lessonPlanRelease.update({ where: { id }, data: { visibility } });
-        await syncLessonListing(db, r);
-        return r;
+        await db.$queryRaw`SELECT id FROM lesson_plan_releases WHERE id=${id}::uuid FOR UPDATE`;
+        const row = await db.lessonPlanRelease.findUniqueOrThrow({ where: { id } });
+        return changeLessonAudience(db, row, visibility, licenseType, env);
       });
-      return { release: { id: release.id, visibility: release.visibility } };
+      await dispatchLessonLicense(producer, p.tenantId, id, release.licensing);
+      return {
+        release: { id: release.id, visibility: release.visibility, licensing: release.licensing },
+      };
     },
   );
+  app.get('/learning/lesson-licenses/:id', async (request, reply) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(request.params);
+    const entry = await prisma.publicLessonEntry.findUnique({ where: { id } });
+    if (!entry) throw new NotFoundError('Public lesson licence');
+    const release = await withTenant(entry.tenantId, (db) =>
+      db.lessonPlanRelease.findFirst({ where: { id, visibility: 'public', reviewed: true } }),
+    );
+    const license = readLessonLicense(release?.licensing);
+    const { identity } = z
+      .object({ identity: z.string().max(150).optional() })
+      .parse(request.query);
+    if (!release || license?.status !== 'active' || (identity && identity !== license.identity))
+      throw new NotFoundError('Public lesson licence');
+    reply.header('Cache-Control', 'no-store');
+    return {
+      name: 'Void Space lesson release licence',
+      subject: 'lesson-release',
+      author: license.authorLabel,
+      releaseId: id,
+      revision: release.revision,
+      contentHash: license.contentHash,
+      fingerprint:
+        'SHA-256 of canonical sorted-key JSON: {schema: void.lesson-release.v1, releaseId, revision, definition: learner-facing lesson}',
+      licenseType: license.licenseType,
+      terms: LESSON_LICENSE_TERMS[license.licenseType],
+      tokenId: license.tokenId,
+      chainId: license.chainId,
+      contractAddress: license.contractAddress,
+      txHash: license.txHash,
+      mintedAt: license.mintedAt,
+    };
+  });
   app.get('/learning/public-lessons/:id/visual', async (request, reply) => {
     const { id } = z.object({ id: z.string().uuid() }).parse(request.params),
       { section } = z.object({ section: z.string() }).parse(request.query),

@@ -34,4 +34,6 @@ COPY --from=builder /app ./
 RUN addgroup -S void && adduser -S void -G void && chown -R void:void /app/apps/web/.next
 USER void
 EXPOSE 3000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
+  CMD node /app/scripts/check-web-health.mjs
 CMD ["pnpm", "--filter", "@void-space/web", "start"]

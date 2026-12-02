@@ -1,11 +1,17 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useListQuery } from '../../../../lib/use-list-query';
 import { Sparkles, ArrowUpRight, LockKeyhole } from 'lucide-react';
 import { LessonSources } from '../../../../components/lesson-sources';
 import { LearningLayout } from '../../../../components/learning-ui';
 export default function Page() {
-  const [ids, setIds] = useState<string[]>([]);
+  const { params, update } = useListQuery();
+  const ids = [
+    ...new Set(
+      (params.get('selected') ?? '').split(',').filter((id) => /^[a-f0-9-]{36}$/i.test(id)),
+    ),
+  ].slice(0, 20);
+  const setIds = (next: string[]) => update({ selected: next.length ? next.join(',') : null });
   return (
     <LearningLayout
       title="My sources"
