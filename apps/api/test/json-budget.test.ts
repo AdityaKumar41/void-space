@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { assertJsonBudget } from '../src/lib/json-budget';
+import { createTestApp } from './helpers';
 
 it('accepts normal nested learning and spatial payloads', () => {
   expect(() =>
@@ -7,6 +8,21 @@ it('accepts normal nested learning and spatial payloads', () => {
       steps: Array.from({ length: 100 }, () => ({ id: 'step', choices: [1, 2, 3] })),
     }),
   ).not.toThrow();
+});
+
+it('rejects oversized HTTP collections before route schemas validate them', async () => {
+  const { app, close } = await createTestApp();
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/individuals',
+      payload: { name: Array(1001).fill({ invalid: true }) },
+    });
+    expect(response.statusCode).toBe(413);
+    expect(response.json().code).toBe('PAYLOAD_TOO_COMPLEX');
+  } finally {
+    await close();
+  }
 });
 
 it('rejects oversized arrays, records, deeply nested and aggregate payloads before schema validation', () => {

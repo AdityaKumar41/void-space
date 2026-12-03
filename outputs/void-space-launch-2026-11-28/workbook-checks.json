@@ -1,0 +1,7 @@
+{
+  "arithmetic": "passed",
+  "networkSensitivity": "passed",
+  "zeroUsage": "passed",
+  "voiceLimit": "passed",
+  "errors": "{\"kind\":\"notice\",\"message\":\"Cell search matched 0 entries.\"}"
+}

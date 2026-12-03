@@ -23,9 +23,9 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /* The one loud control on a view: solid heat, a white label, and the stacked warm shadow. */
+        /* The one loud control on a view: solid heat with a readable dark label. */
         primary:
-          'border-brand bg-brand text-white shadow-heat hover:-translate-y-px hover:bg-brand-warm hover:border-brand-warm active:translate-y-0 active:scale-[0.995] active:bg-brand-dim',
+          'border-brand bg-brand text-[#262626] shadow-none hover:-translate-y-px hover:bg-brand-warm hover:border-brand-warm active:translate-y-0 active:scale-[0.995] active:bg-brand-dim',
         /* Filled but neutral: a supporting action beside a primary one. */
         secondary: 'border-veil-8 bg-veil-6 text-ink hover:bg-veil-12',
         /* Outlined: present, quiet, and used for the second option in a pair. */
@@ -58,8 +58,7 @@ export const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {}
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, selected, type = 'button', ...props }, ref) => (
@@ -72,31 +71,3 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ),
 );
 Button.displayName = 'Button';
-
-/**
- * A square icon button.
- *
- * Carried as its own component rather than a button size because an icon button that forgets its
- * `aria-label` is invisible to a screen reader, and a component that requires one cannot forget.
- */
-export function IconButton({
-  className,
-  label,
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className={cn(
-        'relative inline-flex h-9 w-9 items-center justify-center rounded-control border border-hairline bg-surface text-ink-dim transition-all duration-200 ease-standard hover:border-hairline-strong hover:bg-surface-raised hover:text-ink',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}

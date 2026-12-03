@@ -56,7 +56,7 @@ describe('FR-2.2 Google SSO', () => {
   it('sends the browser to Google, or refuses when Google is not configured', async () => {
     const response = await context.app.inject({
       method: 'GET',
-      url: '/api/v1/auth/google/start?next=/studio/connect',
+      url: '/api/v1/auth/google/start?next=/console/learn',
     });
 
     if (!context.env.GOOGLE_CLIENT_ID) {
@@ -68,7 +68,7 @@ describe('FR-2.2 Google SSO', () => {
     expect(response.statusCode).toBe(302);
     expect(String(response.headers.location)).toMatch(/^https:\/\/accounts\.google\.com\//);
     expect(readCookie(response.headers['set-cookie'], 'vs_oauth_state')).toBeTruthy();
-    expect(readCookie(response.headers['set-cookie'], 'vs_oauth_next')).toBe('/studio/connect');
+    expect(readCookie(response.headers['set-cookie'], 'vs_oauth_next')).toBe('/console/learn');
   });
 
   it('rejects a callback with a mismatched or missing state (login CSRF)', async () => {
@@ -105,46 +105,63 @@ describe('FR-2.2 Google SSO', () => {
     expect(cancelled.headers.location).toBe(`${origin}/login?error=GOOGLE_CANCELLED`);
   });
 
-  it('provisions a workspace for a first-time SSO identity', async () => {
-    const email = `sso-owner-${suffix}@example.test`;
-    const onboarding = context.app.signOnboardingToken({
-      email,
-      fullName: 'SSO Owner',
-      googleId: `google-sub-${suffix}`,
-    });
+  it.each(['teacher', 'learner'] as const)(
+    'provisions a personal %s for a first-time SSO identity',
+    async (persona) => {
+      const email = `sso-owner-${persona}-${suffix}@example.test`;
+      const onboarding = context.app.signOnboardingToken({
+        email,
+        fullName: 'SSO Owner',
+        googleId: `google-sub-${persona}-${suffix}`,
+      });
 
-    const response = await context.app.inject({
-      method: 'POST',
-      url: '/api/v1/auth/google/complete',
-      headers: { cookie: `vs_onboarding=${onboarding}` },
-      payload: {
-        organizationName: `SSO Workspace ${suffix}`,
-        organizationSlug: `sso-workspace-${suffix}`,
-      },
-    });
+      const response = await context.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/google/complete',
+        headers: { cookie: `vs_onboarding=${onboarding}` },
+        payload: {
+          persona,
+          ageBand: '18+',
+        },
+      });
 
-    expect(response.statusCode).toBe(201);
-    const body = response.json() as { user: { email: string; roles: string[]; tenants: unknown[] } };
-    expect(body.user.email).toBe(email);
-    expect(body.user.roles).toEqual(['TenantAdmin']);
+      expect(response.statusCode).toBe(201);
+      const body = response.json() as {
+        user: { email: string; roles: string[]; tenants: unknown[] };
+      };
+      expect(body.user.email).toBe(email);
+      expect(body.user.roles).toEqual([persona === 'teacher' ? 'Creator' : 'Learner']);
 
-    // The new account has a live session …
-    const setCookie = response.headers['set-cookie'];
-    const me = await context.app.inject({
-      method: 'GET',
-      url: '/api/v1/auth/me',
-      headers: { cookie: cookieHeader(setCookie, 'vs_access') },
-    });
-    expect(me.statusCode).toBe(200);
-    expect((me.json() as { tenant: { slug: string } }).tenant.slug).toBe(
-      `sso-workspace-${suffix}`,
-    );
+      const replay = await context.app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/google/complete',
+        headers: { cookie: `vs_onboarding=${onboarding}` },
+        payload: { persona, ageBand: '18+' },
+      });
+      expect(replay.statusCode).toBe(409);
 
-    // … and cannot be signed into with a password it never had (FR-2.6 principle:
-    // SSO-only accounts are not password accounts).
-    const passwordAttempt = await login(context.app, email, DEMO.password);
-    expect(passwordAttempt.statusCode).toBe(401);
-  });
+      // The new account has a live session …
+      const setCookie = response.headers['set-cookie'];
+      const me = await context.app.inject({
+        method: 'GET',
+        url: '/api/v1/auth/me',
+        headers: { cookie: cookieHeader(setCookie, 'vs_access') },
+      });
+      expect(me.statusCode).toBe(200);
+      expect((me.json() as { tenant: { slug: string } }).tenant.slug).toMatch(/^personal-/);
+      const profile = await context.app.inject({
+        method: 'GET',
+        url: '/api/v1/learning/workspace/profile',
+        headers: { cookie: cookieHeader(setCookie, 'vs_access') },
+      });
+      expect(profile.json()).toMatchObject({ workspace: { kind: 'personal' }, persona });
+
+      // … and cannot be signed into with a password it never had (FR-2.6 principle:
+      // SSO-only accounts are not password accounts).
+      const passwordAttempt = await login(context.app, email, DEMO.password);
+      expect(passwordAttempt.statusCode).toBe(401);
+    },
+  );
 
   it('refuses onboarding without a valid onboarding cookie', async () => {
     const response = await context.app.inject({

@@ -1,3 +1,6 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { environment: 'node', include: ['test/**/*.test.ts'] } });
+export default defineConfig({
+  esbuild: { jsx: 'automatic' },
+  test: { environment: 'node', include: ['test/**/*.test.ts'] },
+});

@@ -1,0 +1,2325 @@
+{
+  "asOf": "2026-11-28",
+  "fx": {
+    "date": "2026-11-27",
+    "eurUSD": 1.0957,
+    "eurINR": 101.904,
+    "usdINR": 93.00355936844028,
+    "source": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+  },
+  "rates": [
+    {
+      "id": "aws_vm",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "94RESZ9HYKGA3SM6",
+      "rate": 0.101,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_disk",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "D7RMW443YWTMZ4V5",
+      "rate": 0.0912,
+      "unit": "GB-Mo",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_db",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "FB7KKMZ4NHXFY2ZR",
+      "rate": 0.253,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_db_ha",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "HMXNC5W22X9YRDJH",
+      "rate": 0.506,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_db_disk",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "7Z4F2SQPHDHNHDBP",
+      "rate": 0.131,
+      "unit": "GB-Mo",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_db_disk_ha",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "XM7MWF7WAQDJ997K",
+      "rate": 0.262,
+      "unit": "GB-Mo",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_db_backup",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "VSC6FNMFVC2ECQQ3",
+      "rate": 0.095,
+      "unit": "GB-Mo",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRDS/current/ap-south-1/index.json",
+      "note": "Billable retained backup above included active database storage; no free quota assumed across other installations.",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_object",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "USGUTP2JY23N9GH2",
+      "rate": 0.025,
+      "unit": "GB-Mo",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_put",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "UJ844B8DVMQUFJQP",
+      "rate": 5e-06,
+      "unit": "Requests",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_get",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "SF3QQQMZGA3PPF33",
+      "rate": 4e-07,
+      "unit": "Requests",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_out",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "UKQ34C8EAAJUUK8Q",
+      "rate": 0.1093,
+      "unit": "GB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_lb",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "WJ2MHASNP2ZNKFXX",
+      "rate": 0.0239,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_lcu",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "HFFD75W4GFXQPHZR",
+      "rate": 0.008,
+      "unit": "LCU-Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSELB/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_ip",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "H6SHSM3KDNNZRM9E",
+      "rate": 0.005,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/ap-south-1/index.json",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_gpu_text",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "JRSA88BXM3KNDEGZ",
+      "rate": 1.208,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-south-1/index.json",
+      "note": "g5.xlarge, one A10G 24 GiB GPU; inference capacity unbenchmarked.",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_gpu_heavy",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "JQYMYGMQBKNG4RER",
+      "rate": 2.235,
+      "unit": "Hrs",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-south-1/index.json",
+      "note": "g6e.xlarge, one L40S 48 GiB GPU; validate quantization/offload and host RAM for each pipeline.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_vm",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "e2-standard-2",
+      "rate": 0.08048436,
+      "unit": "1 hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/products/compute/pricing/general-purpose",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_disk",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Balanced provisioned space",
+      "rate": 0.12,
+      "unit": "1 gibibyte month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/compute/disks-image-pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_cpu",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "vCPUs",
+      "rate": 0.0496,
+      "unit": "1 hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_ram",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Memory",
+      "rate": 0.0084,
+      "unit": "1 gibibyte hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_ha_cpu",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "HA vCPUs",
+      "rate": 0.0991,
+      "unit": "1 hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_ha_ram",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "HA Memory",
+      "rate": 0.0168,
+      "unit": "1 gibibyte hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_disk",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "SSD storage capacity",
+      "rate": 0.204,
+      "unit": "1 gibibyte month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_disk_ha",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "SSD storage capacity",
+      "rate": 0.408,
+      "unit": "1 gibibyte month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_db_backup",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Backups (used)",
+      "rate": 0.096,
+      "unit": "1 gibibyte month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/sql/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_object",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Standard storage",
+      "rate": 0.02,
+      "unit": "1 gibibyte month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/storage/pricing",
+      "note": "",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_gpu_text",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "g2-standard-4",
+      "rate": 0.735779379,
+      "unit": "hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+      "note": "One L4 24 GiB GPU; quota and throughput remain unverified.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_gpu_heavy",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "g4-standard-24",
+      "rate": 3.36376,
+      "unit": "hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+      "note": "Half RTX PRO 6000, 48 GiB GPU partition; 24 vCPU / 90 GiB host; capacity unbenchmarked.",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_vm",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "70be92d6-4fad-569d-8eb6-87cf609ea508",
+      "rate": 0.0556,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Virtual+Machines%27+and+armSkuName+eq+%27Standard_D2as_v5%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Virtual Machines Dasv5 Series / D2as v5",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_disk",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "9a62200c-d023-4b9d-8fba-7f1880c71d01",
+      "rate": 5.28,
+      "unit": "1/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Standard SSD Managed Disks / E6 LRS Disk",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_gpu_disk",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "d0dab517-ac9a-4cd6-b4e7-b7fb3bfd1d3f",
+      "rate": 21.12,
+      "unit": "1/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Standard SSD Managed Disks / E15 LRS Disk",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_db",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "fdd9e8a2-a25b-5e98-a10b-96073029307b",
+      "rate": 0.251,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Azure+Database+for+PostgreSQL%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Azure Database for PostgreSQL Flexible Server General Purpose Ddsv5 Series Compute / vCore",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_db_disk",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "94cadb5b-aa3f-5e96-a8db-7a4778b11616",
+      "rate": 0.131,
+      "unit": "1 GB/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Azure+Database+for+PostgreSQL%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Azure Database for PostgreSQL Flex Server Storage / Storage Data Stored",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_db_backup",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "8eb0e6b9-b39e-5ab6-84fb-feb2f7453bb5",
+      "rate": 0.095,
+      "unit": "1 GB/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Azure+Database+for+PostgreSQL%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Azure Database for PostgreSQL Flexible Server Backup Storage / Backup Storage LRS Data Stored",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_object",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "5c7a80d0-80f2-45f7-9135-4b4ac42adf49",
+      "rate": 0.02,
+      "unit": "1 GB/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot LRS Data Stored",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_object_ha",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "838d4ad0-7ab3-4ce3-bbd7-c68165d82404",
+      "rate": 0.025,
+      "unit": "1 GB/Month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot ZRS Data Stored",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_put",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "b8cc594c-522d-4b13-bfe9-0bdade2e94d2",
+      "rate": 0.055,
+      "unit": "10K",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot LRS Write Operations",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_get",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "2cf4341c-5363-4026-8ed4-d1ddaa0a8276",
+      "rate": 0.0044,
+      "unit": "10K",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot Read Operations",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_put_ha",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "1c1b5aea-8249-4158-96b4-1d516d6070cb",
+      "rate": 0.06875,
+      "unit": "10K",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot ZRS Write Operations",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_get_ha",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "64a8da6b-cc73-46e5-8d16-0f6173664f9c",
+      "rate": 0.0044,
+      "unit": "10K",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "General Block Blob v2 / Hot ZRS Read Operations",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_disk_ops",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "ce957933-8287-4f8b-83ee-53a5cbe056d9",
+      "rate": 0.002,
+      "unit": "10K",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Storage%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Standard SSD Managed Disks / E6 LRS Disk Operations",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_zone",
+      "provider": "Azure",
+      "region": "Zone 2",
+      "sku": "8f967c58-b144-4bd7-8882-8bf02767c839",
+      "rate": 0.5,
+      "unit": "1",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Azure+DNS%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Azure DNS / Public Zone",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_dns",
+      "provider": "Azure",
+      "region": "Zone 2",
+      "sku": "d54686f0-77ff-43f3-9e7c-2099030d32a7",
+      "rate": 0.4,
+      "unit": "1M",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Azure+DNS%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Azure DNS / Public Queries",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_ip",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "9c150bf9-2bad-430e-a53c-c213804f49ef",
+      "rate": 0.005,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Virtual+Network%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "IP Addresses / Standard IPv4 Static Public IP",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_out",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "fe167397-a38d-43c3-9bb3-8e2907e56a41",
+      "rate": 0.12,
+      "unit": "1 GB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Bandwidth%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Rtn Preference: MGN / Standard Data Transfer Out",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_lb",
+      "provider": "Azure",
+      "region": "Global",
+      "sku": "27827eb0-7f60-4928-940b-f5fe15e7a4cb",
+      "rate": 0.025,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Load+Balancer%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Load Balancer / Standard Included LB Rules and Outbound Rules",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_lb_data",
+      "provider": "Azure",
+      "region": "Global",
+      "sku": "dfc7cc11-fbe2-41c8-b6fa-24a574223938",
+      "rate": 0.005,
+      "unit": "1 GB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=serviceName+eq+%27Load+Balancer%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Load Balancer / Standard Data Processed",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_gpu_text",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "68dee080-4ce8-5fb6-a2dd-4bd5a3cf1c22",
+      "rate": 0.579,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Virtual+Machines%27+and+armSkuName+eq+%27Standard_NC4as_T4_v3%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "Virtual Machines NCasT4 v3 Series / NC4as T4 v3",
+      "status": "Published rate"
+    },
+    {
+      "id": "azure_gpu_heavy",
+      "provider": "Azure",
+      "region": "centralindia",
+      "sku": "53878f7f-cc9b-55f9-9c02-ae05829d0b20",
+      "rate": 5.142,
+      "unit": "1 Hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://prices.azure.com/api/retail/prices?api-version=2023-01-01-preview&%24filter=armRegionName+eq+%27centralindia%27+and+serviceName+eq+%27Virtual+Machines%27+and+armSkuName+eq+%27Standard_NC24ads_A100_v4%27+and+priceType+eq+%27Consumption%27&currencyCode=USD",
+      "note": "NCads A100 v4 Series Linux / NC24ads_A100_v4",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_put",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Standard Class A operations",
+      "rate": 5e-06,
+      "unit": "request",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/storage/pricing",
+      "note": "Single-region standard storage; $0.005 per 1,000.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_get",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Standard Class B operations",
+      "rate": 4e-07,
+      "unit": "request",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/storage/pricing",
+      "note": "$0.0004 per 1,000.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_out1",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Premium internet to India, first 1,024 GiB",
+      "rate": 0.12,
+      "unit": "GiB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/vpc/network-pricing",
+      "note": "Internet delivery from API; no duplicate object-store internet egress.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_out2",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Premium internet to India, next 9,216 GiB",
+      "rate": 0.11,
+      "unit": "GiB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/vpc/network-pricing",
+      "note": "Model supports at most 10,240 GiB monthly delivery.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_lb",
+      "provider": "GCP",
+      "region": "global",
+      "sku": "Global external forwarding rule",
+      "rate": 0.025,
+      "unit": "hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/load-balancing/pricing",
+      "note": "One HTTPS forwarding rule; redirect HTTP on application if required.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_lb_data",
+      "provider": "GCP",
+      "region": "global",
+      "sku": "Global external application LB processed data",
+      "rate": 0.008,
+      "unit": "GiB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/load-balancing/pricing",
+      "note": "Conservative processed volume = download + uploaded bytes.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_ip",
+      "provider": "GCP",
+      "region": "global",
+      "sku": "Standard VM in-use IPv4",
+      "rate": 0.005,
+      "unit": "hour",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/vpc/network-pricing",
+      "note": "LB forwarding-rule addresses are not charged as VM external IPs.",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_zone",
+      "provider": "AWS",
+      "region": "global",
+      "sku": "Route 53 hosted zone",
+      "rate": 0.5,
+      "unit": "month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://aws.amazon.com/route53/pricing/",
+      "note": "One public zone; standard queries conservatively charged, including possible free ALB alias queries.",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_dns",
+      "provider": "AWS",
+      "region": "global",
+      "sku": "Route 53 standard query",
+      "rate": 0.4,
+      "unit": "million queries",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://aws.amazon.com/route53/pricing/",
+      "note": "First billion standard queries.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_zone",
+      "provider": "GCP",
+      "region": "global",
+      "sku": "Cloud DNS public zone",
+      "rate": 0.2,
+      "unit": "month",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/dns/pricing",
+      "note": "First 25 public zones.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_dns",
+      "provider": "GCP",
+      "region": "global",
+      "sku": "Cloud DNS query",
+      "rate": 0.4,
+      "unit": "million queries",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/dns/pricing",
+      "note": "First billion queries.",
+      "status": "Published rate"
+    },
+    {
+      "id": "aws_az",
+      "provider": "AWS",
+      "region": "ap-south-1",
+      "sku": "Cross-AZ EC2 transfer, each side",
+      "rate": 0.01,
+      "unit": "GB-side",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://aws.amazon.com/ec2/pricing/on-demand/",
+      "note": "Two billed sides per modeled one-way GB for queue/worker traffic. Excludes separately free managed DB replication.",
+      "status": "Published rate"
+    },
+    {
+      "id": "gcp_az",
+      "provider": "GCP",
+      "region": "asia-south1",
+      "sku": "Same-region different-zone VPC transfer",
+      "rate": 0.01,
+      "unit": "GiB",
+      "currency": "USD",
+      "retrieved": "2026-11-28",
+      "source": "https://cloud.google.com/vpc/network-pricing",
+      "note": "One-way transferred bytes; managed DB replication not counted twice.",
+      "status": "Published rate"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "aws_vm",
+      "evidence": {
+        "publicationDate": "2026-11-24T23:14:17Z",
+        "product": {
+          "sku": "94RESZ9HYKGA3SM6",
+          "productFamily": "Compute Instance",
+          "attributes": {
+            "servicecode": "AmazonEC2",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "instanceType": "m6i.large",
+            "currentGeneration": "Yes",
+            "instanceFamily": "General purpose",
+            "vcpu": "2",
+            "physicalProcessor": "Intel Xeon 8375C (Ice Lake)",
+            "clockSpeed": "3.5 GHz",
+            "memory": "8 GiB",
+            "storage": "EBS only",
+            "networkPerformance": "Up to 12500 Megabit",
+            "processorArchitecture": "64-bit",
+            "tenancy": "Shared",
+            "operatingSystem": "Linux",
+            "licenseModel": "No License required",
+            "usagetype": "APS3-BoxUsage:m6i.large",
+            "operation": "RunInstances",
+            "availabilityzone": "NA",
+            "capacitystatus": "Used",
+            "classicnetworkingsupport": "false",
+            "dedicatedEbsThroughput": "Up to 10000 Mbps",
+            "dedicatedEbsThroughputDescription": "650 Mbps",
+            "ecu": "NA",
+            "enhancedNetworkingSupported": "Yes",
+            "gpuMemory": "NA",
+            "instanceFamilyCategory": "General Purpose",
+            "intelAvxAvailable": "Yes",
+            "intelAvx2Available": "Yes",
+            "intelTurboAvailable": "Yes",
+            "marketoption": "OnDemand",
+            "normalizationSizeFactor": "4",
+            "preInstalledSw": "NA",
+            "processorFeatures": "Intel AVX; Intel AVX2; Intel AVX512; Intel Turbo",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Elastic Compute Cloud",
+            "vpcnetworkingsupport": "true"
+          }
+        },
+        "dimension": {
+          "rateCode": "94RESZ9HYKGA3SM6.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.101 per On Demand Linux m6i.large Instance Hour",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "0.1010000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_disk",
+      "evidence": {
+        "publicationDate": "2026-11-24T23:14:17Z",
+        "product": {
+          "sku": "D7RMW443YWTMZ4V5",
+          "productFamily": "Storage",
+          "attributes": {
+            "servicecode": "AmazonEC2",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "storageMedia": "SSD-backed",
+            "volumeType": "General Purpose",
+            "maxVolumeSize": "64 TiB",
+            "maxIopsvolume": "80000",
+            "maxThroughputvolume": "2000 MiB/s",
+            "group": "EBS Storage",
+            "usagetype": "APS3-EBS:VolumeUsage.gp3",
+            "operation": "",
+            "ebsAzConfiguration": "single-az",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Elastic Compute Cloud",
+            "volumeApiName": "gp3"
+          }
+        },
+        "dimension": {
+          "rateCode": "D7RMW443YWTMZ4V5.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.0912 per GB-month of General Purpose (gp3) provisioned storage - Asia Pacific (Mumbai)",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "GB-Mo",
+          "pricePerUnit": {
+            "USD": "0.0912000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_db",
+      "evidence": {
+        "publicationDate": "2026-11-27T00:38:42Z",
+        "product": {
+          "sku": "FB7KKMZ4NHXFY2ZR",
+          "productFamily": "Database Instance",
+          "attributes": {
+            "servicecode": "AmazonRDS",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "instanceType": "db.m6i.large",
+            "currentGeneration": "Yes",
+            "instanceFamily": "General purpose",
+            "vcpu": "2",
+            "physicalProcessor": "Intel Xeon Scalable Ice Lake",
+            "memory": "8 GiB",
+            "storage": "EBS Only",
+            "networkPerformance": "Up to 12.5 Gbps",
+            "processorArchitecture": "x86",
+            "engineCode": "14",
+            "databaseEngine": "PostgreSQL",
+            "licenseModel": "No license required",
+            "deploymentOption": "Single-AZ",
+            "usagetype": "APS3-InstanceUsage:db.m6i.large",
+            "operation": "CreateDBInstance:0014",
+            "instanceTypeFamily": "M6i",
+            "normalizationSizeFactor": "4",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Relational Database Service",
+            "unbundledLicensing": "FALSE"
+          }
+        },
+        "dimension": {
+          "rateCode": "FB7KKMZ4NHXFY2ZR.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$ 0.253 per RDS db.m6i.large Single-AZ instance hour (or partial hour) running PostgreSQL",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "0.2530000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_db_ha",
+      "evidence": {
+        "publicationDate": "2026-11-27T00:38:42Z",
+        "product": {
+          "sku": "HMXNC5W22X9YRDJH",
+          "productFamily": "Database Instance",
+          "attributes": {
+            "servicecode": "AmazonRDS",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "instanceType": "db.m6i.large",
+            "currentGeneration": "Yes",
+            "instanceFamily": "General purpose",
+            "vcpu": "2",
+            "physicalProcessor": "Intel Xeon Scalable Ice Lake",
+            "memory": "8 GiB",
+            "storage": "EBS Only",
+            "networkPerformance": "Up to 12.5 Gbps",
+            "processorArchitecture": "x86",
+            "engineCode": "14",
+            "databaseEngine": "PostgreSQL",
+            "licenseModel": "No license required",
+            "deploymentOption": "Multi-AZ",
+            "usagetype": "APS3-Multi-AZUsage:db.m6i.large",
+            "operation": "CreateDBInstance:0014",
+            "instanceTypeFamily": "M6i",
+            "normalizationSizeFactor": "8",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Relational Database Service",
+            "unbundledLicensing": "FALSE"
+          }
+        },
+        "dimension": {
+          "rateCode": "HMXNC5W22X9YRDJH.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$ 0.506 per RDS db.m6i.large Multi-AZ instance hour (or partial hour) running PostgreSQL",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "0.5060000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_db_disk",
+      "evidence": {
+        "publicationDate": "2026-11-27T00:38:42Z",
+        "product": {
+          "sku": "7Z4F2SQPHDHNHDBP",
+          "productFamily": "Database Storage",
+          "attributes": {
+            "servicecode": "AmazonRDS",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "storageMedia": "SSD",
+            "volumeType": "General Purpose-GP3",
+            "minVolumeSize": "5 GB",
+            "maxVolumeSize": "16 TB",
+            "engineCode": "14",
+            "databaseEngine": "PostgreSQL",
+            "deploymentOption": "Single-AZ",
+            "usagetype": "APS3-RDS:GP3-Storage",
+            "operation": "CreateDBInstance:0014",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Relational Database Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "7Z4F2SQPHDHNHDBP.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.131 per GB-month of provisioned GP3 storage running PostgreSQL",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "GB-Mo",
+          "pricePerUnit": {
+            "USD": "0.1310000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_db_disk_ha",
+      "evidence": {
+        "publicationDate": "2026-11-27T00:38:42Z",
+        "product": {
+          "sku": "XM7MWF7WAQDJ997K",
+          "productFamily": "Database Storage",
+          "attributes": {
+            "servicecode": "AmazonRDS",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "storageMedia": "SSD",
+            "volumeType": "General Purpose-GP3",
+            "minVolumeSize": "5 GB",
+            "maxVolumeSize": "16 TB",
+            "engineCode": "14",
+            "databaseEngine": "PostgreSQL",
+            "deploymentOption": "Multi-AZ",
+            "usagetype": "APS3-RDS:Multi-AZ-GP3-Storage",
+            "operation": "CreateDBInstance:0014",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Relational Database Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "XM7MWF7WAQDJ997K.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.262 per GB-month of provisioned GP3 storage for Multi-AZ deployments running PostgreSQL",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "GB-Mo",
+          "pricePerUnit": {
+            "USD": "0.2620000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_db_backup",
+      "evidence": {
+        "publicationDate": "2026-11-27T00:38:42Z",
+        "product": {
+          "sku": "VSC6FNMFVC2ECQQ3",
+          "productFamily": "Storage Snapshot",
+          "attributes": {
+            "servicecode": "AmazonRDS",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "storageMedia": "AmazonS3",
+            "engineCode": "14",
+            "databaseEngine": "PostgreSQL",
+            "deploymentOption": "Single-AZ",
+            "usagetype": "APS3-RDS:ChargedBackupUsage",
+            "operation": "CreateDBInstance:0014",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Relational Database Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "VSC6FNMFVC2ECQQ3.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.095 per additional GB-month of backup storage exceeding free allocation running PostgreSQL",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "GB-Mo",
+          "pricePerUnit": {
+            "USD": "0.0950000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_object",
+      "evidence": {
+        "publicationDate": "2026-11-27T22:33:27Z",
+        "product": {
+          "sku": "USGUTP2JY23N9GH2",
+          "productFamily": "Storage",
+          "attributes": {
+            "servicecode": "AmazonS3",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "availability": "99.99%",
+            "storageClass": "General Purpose",
+            "volumeType": "Standard",
+            "usagetype": "APS3-TimedStorage-ByteHrs",
+            "operation": "",
+            "durability": "99.999999999%",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Simple Storage Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "USGUTP2JY23N9GH2.JRTCKXETXF.PGHJ3S3EYE",
+          "description": "$0.025 per GB - first 50 TB / month of storage used",
+          "beginRange": "0",
+          "endRange": "51200",
+          "unit": "GB-Mo",
+          "pricePerUnit": {
+            "USD": "0.0250000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_put",
+      "evidence": {
+        "publicationDate": "2026-11-27T22:33:27Z",
+        "product": {
+          "sku": "UJ844B8DVMQUFJQP",
+          "productFamily": "API Request",
+          "attributes": {
+            "servicecode": "AmazonS3",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "group": "S3-API-Tier1",
+            "groupDescription": "PUT/COPY/POST or LIST requests",
+            "usagetype": "APS3-Requests-Tier1",
+            "operation": "",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Simple Storage Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "UJ844B8DVMQUFJQP.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.005 per 1,000 PUT, COPY, POST, or LIST requests",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Requests",
+          "pricePerUnit": {
+            "USD": "0.0000050000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_get",
+      "evidence": {
+        "publicationDate": "2026-11-27T22:33:27Z",
+        "product": {
+          "sku": "SF3QQQMZGA3PPF33",
+          "productFamily": "API Request",
+          "attributes": {
+            "servicecode": "AmazonS3",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "group": "S3-API-Tier2",
+            "groupDescription": "GET and all other requests",
+            "usagetype": "APS3-Requests-Tier2",
+            "operation": "",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Simple Storage Service"
+          }
+        },
+        "dimension": {
+          "rateCode": "SF3QQQMZGA3PPF33.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.004 per 10,000 GET and all other requests",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Requests",
+          "pricePerUnit": {
+            "USD": "0.0000004000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_out",
+      "evidence": {
+        "publicationDate": "2026-11-19T10:58:41Z",
+        "product": {
+          "sku": "UKQ34C8EAAJUUK8Q",
+          "productFamily": "Data Transfer",
+          "attributes": {
+            "servicecode": "AWSDataTransfer",
+            "transferType": "AWS Outbound",
+            "fromLocation": "Asia Pacific (Mumbai)",
+            "fromLocationType": "AWS Region",
+            "toLocation": "External",
+            "toLocationType": "Other",
+            "usagetype": "APS3-DataTransfer-Out-Bytes",
+            "operation": "",
+            "fromRegionCode": "ap-south-1",
+            "servicename": "AWS Data Transfer",
+            "toRegionCode": ""
+          }
+        },
+        "dimension": {
+          "rateCode": "UKQ34C8EAAJUUK8Q.JRTCKXETXF.Q3Z75P77EN",
+          "description": "$0.1093 per GB - first 10 TB / month data transfer out beyond the global free tier",
+          "beginRange": "0",
+          "endRange": "10240",
+          "unit": "GB",
+          "pricePerUnit": {
+            "USD": "0.1093000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_lb",
+      "evidence": {
+        "publicationDate": "2026-11-25T18:58:32Z",
+        "product": {
+          "sku": "WJ2MHASNP2ZNKFXX",
+          "productFamily": "Load Balancer-Application",
+          "attributes": {
+            "servicecode": "AWSELB",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "group": "ELB:Balancing",
+            "groupDescription": "LoadBalancer hourly usage by Application Load Balancer",
+            "usagetype": "APS3-LoadBalancerUsage",
+            "operation": "LoadBalancing:Application",
+            "regionCode": "ap-south-1",
+            "servicename": "Elastic Load Balancing"
+          }
+        },
+        "dimension": {
+          "rateCode": "WJ2MHASNP2ZNKFXX.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.0239 per Application LoadBalancer-hour (or partial hour)",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "0.0239000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_lcu",
+      "evidence": {
+        "publicationDate": "2026-11-25T18:58:32Z",
+        "product": {
+          "sku": "HFFD75W4GFXQPHZR",
+          "productFamily": "Load Balancer-Application",
+          "attributes": {
+            "servicecode": "AWSELB",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "group": "ELB:Balancing",
+            "groupDescription": "Used Application Load Balancer capacity units-hr",
+            "usagetype": "APS3-LCUUsage",
+            "operation": "LoadBalancing:Application",
+            "regionCode": "ap-south-1",
+            "servicename": "Elastic Load Balancing"
+          }
+        },
+        "dimension": {
+          "rateCode": "HFFD75W4GFXQPHZR.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.008 per used Application load balancer capacity unit-hour (or partial hour)",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "LCU-Hrs",
+          "pricePerUnit": {
+            "USD": "0.0080000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_ip",
+      "evidence": {
+        "publicationDate": "2026-11-25T05:52:56Z",
+        "product": {
+          "sku": "H6SHSM3KDNNZRM9E",
+          "attributes": {
+            "servicecode": "AmazonVPC",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "group": "VPCPublicIPv4Address",
+            "groupDescription": "Hourly charge for In-use Public IPv4 Addresses",
+            "usagetype": "APS3-PublicIPv4:InUseAddress",
+            "operation": "",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Virtual Private Cloud"
+          }
+        },
+        "dimension": {
+          "rateCode": "H6SHSM3KDNNZRM9E.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$0.005 per In-use public IPv4 address per hour",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "0.0050000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_gpu_text",
+      "evidence": {
+        "publicationDate": "2026-11-24T23:14:17Z",
+        "product": {
+          "sku": "JRSA88BXM3KNDEGZ",
+          "productFamily": "Compute Instance",
+          "attributes": {
+            "servicecode": "AmazonEC2",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "instanceType": "g5.xlarge",
+            "currentGeneration": "Yes",
+            "instanceFamily": "GPU instance",
+            "vcpu": "4",
+            "physicalProcessor": "AMD EPYC 7R32",
+            "clockSpeed": "2.8 GHz",
+            "memory": "16 GiB",
+            "storage": "1 x 250 GB NVMe SSD",
+            "networkPerformance": "Up to 10 Gigabit",
+            "processorArchitecture": "64-bit",
+            "tenancy": "Shared",
+            "operatingSystem": "Linux",
+            "licenseModel": "No License required",
+            "usagetype": "APS3-BoxUsage:g5.xlarge",
+            "operation": "RunInstances",
+            "availabilityzone": "NA",
+            "capacitystatus": "Used",
+            "classicnetworkingsupport": "false",
+            "dedicatedEbsThroughput": "Up to 3500 Mbps",
+            "dedicatedEbsThroughputDescription": "700 Mbps",
+            "ecu": "NA",
+            "enhancedNetworkingSupported": "Yes",
+            "gpu": "1",
+            "gpuMemory": "24 GB",
+            "instanceFamilyCategory": "Accelerated Computing",
+            "intelAvxAvailable": "No",
+            "intelAvx2Available": "No",
+            "intelTurboAvailable": "No",
+            "marketoption": "OnDemand",
+            "normalizationSizeFactor": "1",
+            "preInstalledSw": "NA",
+            "processorFeatures": "AMD Turbo; AVX; AVX2",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Elastic Compute Cloud",
+            "vpcnetworkingsupport": "true"
+          }
+        },
+        "dimension": {
+          "rateCode": "JRSA88BXM3KNDEGZ.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$1.208 per On Demand Linux g5.xlarge Instance Hour",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "1.2080000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "aws_gpu_heavy",
+      "evidence": {
+        "publicationDate": "2026-11-24T23:14:17Z",
+        "product": {
+          "sku": "JQYMYGMQBKNG4RER",
+          "productFamily": "Compute Instance",
+          "attributes": {
+            "servicecode": "AmazonEC2",
+            "location": "Asia Pacific (Mumbai)",
+            "locationType": "AWS Region",
+            "instanceType": "g6e.xlarge",
+            "currentGeneration": "Yes",
+            "instanceFamily": "GPU instance",
+            "vcpu": "4",
+            "physicalProcessor": "AMD EPYC 7R13 Processor",
+            "clockSpeed": "2.6 GHz",
+            "memory": "32 GiB",
+            "storage": "1 x 250 GB NVMe SSD",
+            "networkPerformance": "Up to 20 Gigabit",
+            "processorArchitecture": "64-bit",
+            "tenancy": "Shared",
+            "operatingSystem": "Linux",
+            "licenseModel": "No License required",
+            "usagetype": "APS3-BoxUsage:g6e.xlarge",
+            "operation": "RunInstances",
+            "availabilityzone": "NA",
+            "capacitystatus": "Used",
+            "classicnetworkingsupport": "false",
+            "dedicatedEbsThroughput": "Up to 5000 Mbps",
+            "dedicatedEbsThroughputDescription": "1000 Mbps",
+            "ecu": "NA",
+            "enhancedNetworkingSupported": "Yes",
+            "gpu": "1",
+            "gpuMemory": "48 GB",
+            "instanceFamilyCategory": "Accelerated Computing",
+            "intelAvxAvailable": "No",
+            "intelAvx2Available": "No",
+            "intelTurboAvailable": "No",
+            "marketoption": "OnDemand",
+            "normalizationSizeFactor": "1",
+            "preInstalledSw": "NA",
+            "processorFeatures": "AMD Turbo; AVX; AVX2",
+            "regionCode": "ap-south-1",
+            "servicename": "Amazon Elastic Compute Cloud",
+            "vpcnetworkingsupport": "true"
+          }
+        },
+        "dimension": {
+          "rateCode": "JQYMYGMQBKNG4RER.JRTCKXETXF.6YS6EN2CT7",
+          "description": "$2.235 per On Demand Linux g6e.xlarge Instance Hour",
+          "beginRange": "0",
+          "endRange": "Inf",
+          "unit": "Hrs",
+          "pricePerUnit": {
+            "USD": "2.2350000000"
+          },
+          "appliesTo": []
+        }
+      }
+    },
+    {
+      "id": "gcp_vm",
+      "evidence": {
+        "table": [
+          "Machine type",
+          "Virtual CPUs",
+          "Memory",
+          "Default* (USD)",
+          "e2-standard-2",
+          "2",
+          "8 GiB",
+          "$0.08048436 / 1 hour",
+          "e2-standard-4",
+          "4",
+          "16 GiB",
+          "$0.16096872 / 1 hour",
+          "e2-standard-8",
+          "8",
+          "32 GiB",
+          "$0.32193744 / 1 hour",
+          "e2-standard-16",
+          "16",
+          "64 GiB",
+          "$0.64387488 / 1 hour",
+          "e2-standard-32",
+          "32",
+          "128 GiB",
+          "$1.28774976 / 1 hour",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_disk",
+      "evidence": {
+        "table": [
+          "Type",
+          "Price (USD)",
+          "Standard provisioned space",
+          "$0.048 / 1 gibibyte month",
+          "SSD provisioned space",
+          "$0.204 / 1 gibibyte month",
+          "Balanced provisioned space",
+          "$0.12 / 1 gibibyte month",
+          "Extreme provisioned space",
+          "$0.15 / 1 gibibyte month",
+          "Extreme provisioned IOPS",
+          "$0.078 / 1 month",
+          "Regional standard provisioned space",
+          "$0.096 / 1 gibibyte month",
+          "Regional SSD provisioned space",
+          "$0.408 / 1 gibibyte month",
+          "Regional balanced provisioned space",
+          "$0.24 / 1 gibibyte month",
+          "Hyperdisk Extreme provisioned space",
+          "$0.13 / 1 gibibyte month",
+          "Hyperdisk Extreme provisioned IOPS",
+          "$0.033 / 1 month",
+          "Hyperdisk Throughput provisioned space",
+          "$0.005 / 1 gibibyte month",
+          "Hyperdisk Throughput provisioned throughput",
+          "$0.26 / 1 month",
+          "Hyperdisk Balanced provisioned space",
+          "$0.083 / 1 gibibyte month",
+          "Hyperdisk Balanced provisioned IOPS",
+          "$0.005 / 1 month",
+          "Hyperdisk Balanced provisioned throughput",
+          "$0.042 / 1 month",
+          "Hyperdisk Balanced High Availability provisioned space",
+          "$0.1664 / 1 gibibyte month",
+          "Hyperdisk Balanced High Availability provisioned IOPS",
+          "$0.0104 / 1 month",
+          "Hyperdisk Balanced High Availability provisioned throughput",
+          "$0.0832 / 1 month",
+          "Hyperdisk Storage Pool Throughput provisioned space standard",
+          "$0.0052 / 1 gibibyte month",
+          "Hyperdisk Storage Pool Throughput provisioned space advanced",
+          "$0.0094 / 1 gibibyte month",
+          "Hyperdisk Storage Pool Throughput provisioned throughput standard",
+          "$0.26 / 1 month",
+          "Hyperdisk Storage Pool Throughput provisioned throughput advanced",
+          "$0.494 / 1 month",
+          "Hyperdisk Storage Pool Balanced provisioned space standard",
+          "$0.0832 / 1 gibibyte month",
+          "Hyperdisk Storage Pool Balanced provisioned space advanced",
+          "$0.1456 / 1 gibibyte month",
+          "Hyperdisk Storage Pool Balanced provisioned IOPS standard",
+          "$0.0052 / 1 month",
+          "Hyperdisk Storage Pool Balanced provisioned IOPS advanced",
+          "$0.0094 / 1 gibibyte month",
+          "Hyperdisk Storage Pool Balanced provisioned throughput standard",
+          "$0.0416 / 1 month",
+          "Hyperdisk Storage Pool Balanced provisioned throughput advanced",
+          "$0.079 / 1 month",
+          "Hyperdisk ML provisioned space",
+          "$0.083 / 1 gibibyte month",
+          "Hyperdisk ML provisioned throughput",
+          "$0.125 / 1 month",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_cpu",
+      "evidence": {
+        "table": [
+          "Price (USD)",
+          "vCPUs",
+          "$0.0496 / 1 hour",
+          "Memory",
+          "$0.0084 / 1 gibibyte hour",
+          "HA vCPUs",
+          "$0.0991 / 1 hour",
+          "HA Memory",
+          "$0.0168 / 1 gibibyte hour",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_ram",
+      "evidence": {
+        "table": [
+          "Price (USD)",
+          "vCPUs",
+          "$0.0496 / 1 hour",
+          "Memory",
+          "$0.0084 / 1 gibibyte hour",
+          "HA vCPUs",
+          "$0.0991 / 1 hour",
+          "HA Memory",
+          "$0.0168 / 1 gibibyte hour",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_ha_cpu",
+      "evidence": {
+        "table": [
+          "Price (USD)",
+          "vCPUs",
+          "$0.0496 / 1 hour",
+          "Memory",
+          "$0.0084 / 1 gibibyte hour",
+          "HA vCPUs",
+          "$0.0991 / 1 hour",
+          "HA Memory",
+          "$0.0168 / 1 gibibyte hour",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_ha_ram",
+      "evidence": {
+        "table": [
+          "Price (USD)",
+          "vCPUs",
+          "$0.0496 / 1 hour",
+          "Memory",
+          "$0.0084 / 1 gibibyte hour",
+          "HA vCPUs",
+          "$0.0991 / 1 hour",
+          "HA Memory",
+          "$0.0168 / 1 gibibyte hour",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_disk",
+      "evidence": {
+        "table": [
+          "Item",
+          "Price (USD)",
+          "SSD storage capacity",
+          "$0.204 / 1 gibibyte month",
+          "HDD storage capacity",
+          "$0.108 / 1 gibibyte month",
+          "Backups (used)",
+          "$0.096 / 1 gibibyte month",
+          "Hyperdisk Balanced Capacity",
+          "$0.138 / 1 gibibyte month",
+          "Hyperdisk Balanced IOPS",
+          "$0.024 / 1 month",
+          "Hyperdisk Balanced Throughput",
+          "$0.096 / 1 month",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_disk_ha",
+      "evidence": {
+        "table": [
+          "Item",
+          "Price (USD)",
+          "SSD storage capacity",
+          "$0.408 / 1 gibibyte month",
+          "HDD storage capacity",
+          "$0.216 / 1 gibibyte month",
+          "Backups (used)",
+          "$0.096 / 1 gibibyte month",
+          "Hyperdisk Balanced HA Capacity",
+          "$0.276 / 1 gibibyte month",
+          "Hyperdisk Balanced HA IOPS",
+          "$0.048 / 1 month",
+          "Hyperdisk Balanced HA Throughput",
+          "$0.192 / 1 month",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_db_backup",
+      "evidence": {
+        "table": [
+          "Item",
+          "Price (USD)",
+          "SSD storage capacity",
+          "$0.204 / 1 gibibyte month",
+          "HDD storage capacity",
+          "$0.108 / 1 gibibyte month",
+          "Backups (used)",
+          "$0.096 / 1 gibibyte month",
+          "Hyperdisk Balanced Capacity",
+          "$0.138 / 1 gibibyte month",
+          "Hyperdisk Balanced IOPS",
+          "$0.024 / 1 month",
+          "Hyperdisk Balanced Throughput",
+          "$0.096 / 1 month",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_object",
+      "evidence": {
+        "table": [
+          "Standard storage",
+          "Nearline storage",
+          "Coldline storage",
+          "Archive storage",
+          "Rapid Cache storage",
+          "$0.02 / 1 gibibyte month",
+          "$0.016 / 1 gibibyte month",
+          "$0.006 / 1 gibibyte month",
+          "$0.0025 / 1 gibibyte month",
+          "$0.120012 / 1 gibibyte month",
+          "Mumbai (asia-south1)"
+        ]
+      }
+    },
+    {
+      "id": "gcp_gpu_text",
+      "evidence": {
+        "table": [
+          "g2-standard-4",
+          "NVIDIA L4",
+          "GPUs: 1vCPUs: 4Memory: 16GiB",
+          "$0.735779379 / 1 hour",
+          "$0.581265708 / 1 hour",
+          "$0.419394252 / 1 hour",
+          "N/A",
+          "N/A",
+          "$0.391496 / 1 hour",
+          "$0.463541024 / 1 hour",
+          "$0.331100679 / 1 hour"
+        ]
+      }
+    },
+    {
+      "id": "gcp_gpu_heavy",
+      "evidence": {
+        "table": [
+          "g4-standard-24",
+          "NVIDIA RTX PRO 6000",
+          "GPUs: 1/2vCPUs: 24Memory: 90GiB",
+          "$3.36376 / 1 hour",
+          "$2.8255584 / 1 hour",
+          "$1.9509808 / 1 hour",
+          "$1.29376 / 1 hour",
+          "-",
+          "$1.4916 / 1 hour",
+          "$2.32096 / 1 hour",
+          "$1.48008 / 1 hour"
+        ]
+      }
+    },
+    {
+      "id": "azure_vm",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.0556,
+        "unitPrice": 0.0556,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2021-11-01T00:00:00Z",
+        "meterId": "70be92d6-4fad-569d-8eb6-87cf609ea508",
+        "meterName": "D2as v5",
+        "productId": "DZH318Z08W0T",
+        "skuId": "DZH318Z08W0T/00FT",
+        "productName": "Virtual Machines Dasv5 Series",
+        "skuName": "Standard_D2as_v5",
+        "serviceName": "Virtual Machines",
+        "serviceId": "DZH313Z7MMC8",
+        "serviceFamily": "Compute",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Standard_D2as_v5",
+        "savingsPlan": [
+          {
+            "unitPrice": 0.02534248,
+            "retailPrice": 0.02534248,
+            "term": "3 Years"
+          },
+          {
+            "unitPrice": 0.03832508,
+            "retailPrice": 0.03832508,
+            "term": "1 Year"
+          }
+        ]
+      }
+    },
+    {
+      "id": "azure_disk",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 5.28,
+        "unitPrice": 5.28,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2019-01-01T00:00:00Z",
+        "meterId": "9a62200c-d023-4b9d-8fba-7f1880c71d01",
+        "meterName": "E6 LRS Disk",
+        "productId": "DZH318Z0BP88",
+        "skuId": "DZH318Z0BP88/009J",
+        "productName": "Standard SSD Managed Disks",
+        "skuName": "E6 LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "1/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_gpu_disk",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 21.12,
+        "unitPrice": 21.12,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-11-01T00:00:00Z",
+        "meterId": "d0dab517-ac9a-4cd6-b4e7-b7fb3bfd1d3f",
+        "meterName": "E15 LRS Disk",
+        "productId": "DZH318Z0BP88",
+        "skuId": "DZH318Z0BP88/003B",
+        "productName": "Standard SSD Managed Disks",
+        "skuName": "E15 LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "1/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_db",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.251,
+        "unitPrice": 0.251,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2023-03-01T00:00:00Z",
+        "meterId": "fdd9e8a2-a25b-5e98-a10b-96073029307b",
+        "meterName": "vCore",
+        "productId": "DZH318Z0KDZJ",
+        "skuId": "DZH318Z0KDZJ/0049",
+        "productName": "Azure Database for PostgreSQL Flexible Server General Purpose Ddsv5 Series Compute",
+        "skuName": "2 vCore",
+        "serviceName": "Azure Database for PostgreSQL",
+        "serviceId": "DZH3199QPQTD",
+        "serviceFamily": "Databases",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Standard_D2ds_v5",
+        "savingsPlan": [
+          {
+            "unitPrice": 0.2008,
+            "retailPrice": 0.2008,
+            "term": "1 Year"
+          }
+        ]
+      }
+    },
+    {
+      "id": "azure_db_disk",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.131,
+        "unitPrice": 0.131,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2021-06-01T00:00:00Z",
+        "meterId": "94cadb5b-aa3f-5e96-a8db-7a4778b11616",
+        "meterName": "Storage Data Stored",
+        "productId": "DZH318Z0DCRX",
+        "skuId": "DZH318Z0DCRX/000F",
+        "productName": "Azure Database for PostgreSQL Flex Server Storage",
+        "skuName": "Storage",
+        "serviceName": "Azure Database for PostgreSQL",
+        "serviceId": "DZH3199QPQTD",
+        "serviceFamily": "Databases",
+        "unitOfMeasure": "1 GB/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Storage"
+      }
+    },
+    {
+      "id": "azure_db_backup",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.095,
+        "unitPrice": 0.095,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2021-06-01T00:00:00Z",
+        "meterId": "8eb0e6b9-b39e-5ab6-84fb-feb2f7453bb5",
+        "meterName": "Backup Storage LRS Data Stored",
+        "productId": "DZH318Z0DCRW",
+        "skuId": "DZH318Z0DCRW/001B",
+        "productName": "Azure Database for PostgreSQL Flexible Server Backup Storage",
+        "skuName": "Backup Storage LRS",
+        "serviceName": "Azure Database for PostgreSQL",
+        "serviceId": "DZH3199QPQTD",
+        "serviceFamily": "Databases",
+        "unitOfMeasure": "1 GB/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Backup Storage"
+      }
+    },
+    {
+      "id": "azure_object",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.02,
+        "unitPrice": 0.02,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2017-02-03T00:00:00Z",
+        "meterId": "5c7a80d0-80f2-45f7-9135-4b4ac42adf49",
+        "meterName": "Hot LRS Data Stored",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FM",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "1 GB/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_object_ha",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.025,
+        "unitPrice": 0.025,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-07-01T00:00:00Z",
+        "meterId": "838d4ad0-7ab3-4ce3-bbd7-c68165d82404",
+        "meterName": "Hot ZRS Data Stored",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FX",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot ZRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "1 GB/Month",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_put",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.055,
+        "unitPrice": 0.055,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2016-05-09T00:00:00Z",
+        "meterId": "b8cc594c-522d-4b13-bfe9-0bdade2e94d2",
+        "meterName": "Hot LRS Write Operations",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FM",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "10K",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_get",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.0044,
+        "unitPrice": 0.0044,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2016-05-09T00:00:00Z",
+        "meterId": "2cf4341c-5363-4026-8ed4-d1ddaa0a8276",
+        "meterName": "Hot Read Operations",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FM",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "10K",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_put_ha",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.06875,
+        "unitPrice": 0.06875,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-07-01T00:00:00Z",
+        "meterId": "1c1b5aea-8249-4158-96b4-1d516d6070cb",
+        "meterName": "Hot ZRS Write Operations",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FX",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot ZRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "10K",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_get_ha",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.0044,
+        "unitPrice": 0.0044,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-07-01T00:00:00Z",
+        "meterId": "64a8da6b-cc73-46e5-8d16-0f6173664f9c",
+        "meterName": "Hot ZRS Read Operations",
+        "productId": "DZH318Z0BPH7",
+        "skuId": "DZH318Z0BPH7/00FX",
+        "productName": "General Block Blob v2",
+        "skuName": "Hot ZRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "10K",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_disk_ops",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.002,
+        "unitPrice": 0.002,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-11-01T00:00:00Z",
+        "meterId": "ce957933-8287-4f8b-83ee-53a5cbe056d9",
+        "meterName": "E6 LRS Disk Operations",
+        "productId": "DZH318Z0BP88",
+        "skuId": "DZH318Z0BP88/009J",
+        "productName": "Standard SSD Managed Disks",
+        "skuName": "E6 LRS",
+        "serviceName": "Storage",
+        "serviceId": "DZH317F1HKN0",
+        "serviceFamily": "Storage",
+        "unitOfMeasure": "10K",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_zone",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.5,
+        "unitPrice": 0.5,
+        "armRegionName": "Zone 2",
+        "location": "Zone 2",
+        "effectiveStartDate": "2016-11-01T00:00:00Z",
+        "meterId": "8f967c58-b144-4bd7-8882-8bf02767c839",
+        "meterName": "Public Zone",
+        "productId": "DZH318Z0BNX0",
+        "skuId": "DZH318Z0BNX0/001P",
+        "productName": "Azure DNS",
+        "skuName": "Public",
+        "serviceName": "Azure DNS",
+        "serviceId": "DZH318Z695ZG",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_dns",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.4,
+        "unitPrice": 0.4,
+        "armRegionName": "Zone 2",
+        "location": "Zone 2",
+        "effectiveStartDate": "2016-11-01T00:00:00Z",
+        "meterId": "d54686f0-77ff-43f3-9e7c-2099030d32a7",
+        "meterName": "Public Queries",
+        "productId": "DZH318Z0BNX0",
+        "skuId": "DZH318Z0BNX0/001P",
+        "productName": "Azure DNS",
+        "skuName": "Public",
+        "serviceName": "Azure DNS",
+        "serviceId": "DZH318Z695ZG",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1M",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_ip",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.005,
+        "unitPrice": 0.005,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2018-06-01T00:00:00Z",
+        "meterId": "9c150bf9-2bad-430e-a53c-c213804f49ef",
+        "meterName": "Standard IPv4 Static Public IP",
+        "productId": "DZH318Z0BNXN",
+        "skuId": "DZH318Z0BNXN/0001",
+        "productName": "IP Addresses",
+        "skuName": "Standard",
+        "serviceName": "Virtual Network",
+        "serviceId": "DZH314HC0WV9",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_out",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 100.0,
+        "retailPrice": 0.12,
+        "unitPrice": 0.12,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2022-05-01T00:00:00Z",
+        "meterId": "fe167397-a38d-43c3-9bb3-8e2907e56a41",
+        "meterName": "Standard Data Transfer Out",
+        "productId": "DZH318Z0BNVX",
+        "skuId": "DZH318Z0BNVX/0037",
+        "productName": "Rtn Preference: MGN",
+        "skuName": "Standard",
+        "serviceName": "Bandwidth",
+        "serviceId": "DZH318FHKQ5W",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1 GB",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": false,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_lb",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.025,
+        "unitPrice": 0.025,
+        "armRegionName": "Global",
+        "location": "Global",
+        "effectiveStartDate": "2018-04-11T00:00:00Z",
+        "meterId": "27827eb0-7f60-4928-940b-f5fe15e7a4cb",
+        "meterName": "Standard Included LB Rules and Outbound Rules",
+        "productId": "DZH318Z0BNXH",
+        "skuId": "DZH318Z0BNXH/0002",
+        "productName": "Load Balancer",
+        "skuName": "Standard",
+        "serviceName": "Load Balancer",
+        "serviceId": "DZH319SLRJG5",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_lb_data",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.005,
+        "unitPrice": 0.005,
+        "armRegionName": "Global",
+        "location": "Global",
+        "effectiveStartDate": "2018-04-11T00:00:00Z",
+        "meterId": "dfc7cc11-fbe2-41c8-b6fa-24a574223938",
+        "meterName": "Standard Data Processed",
+        "productId": "DZH318Z0BNXH",
+        "skuId": "DZH318Z0BNXH/0002",
+        "productName": "Load Balancer",
+        "skuName": "Standard",
+        "serviceName": "Load Balancer",
+        "serviceId": "DZH319SLRJG5",
+        "serviceFamily": "Networking",
+        "unitOfMeasure": "1 GB",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": ""
+      }
+    },
+    {
+      "id": "azure_gpu_text",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 0.579,
+        "unitPrice": 0.579,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2021-11-01T00:00:00Z",
+        "meterId": "68dee080-4ce8-5fb6-a2dd-4bd5a3cf1c22",
+        "meterName": "NC4as T4 v3",
+        "productId": "DZH318Z0DF49",
+        "skuId": "DZH318Z0DF49/008C",
+        "productName": "Virtual Machines NCasT4 v3 Series",
+        "skuName": "NC4as T4 v3",
+        "serviceName": "Virtual Machines",
+        "serviceId": "DZH313Z7MMC8",
+        "serviceFamily": "Compute",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Standard_NC4as_T4_v3",
+        "savingsPlan": [
+          {
+            "unitPrice": 0.3064068,
+            "retailPrice": 0.3064068,
+            "term": "3 Years"
+          },
+          {
+            "unitPrice": 0.3915198,
+            "retailPrice": 0.3915198,
+            "term": "1 Year"
+          }
+        ]
+      }
+    },
+    {
+      "id": "azure_gpu_heavy",
+      "evidence": {
+        "currencyCode": "USD",
+        "tierMinimumUnits": 0.0,
+        "retailPrice": 5.142,
+        "unitPrice": 5.142,
+        "armRegionName": "centralindia",
+        "location": "IN Central",
+        "effectiveStartDate": "2023-05-01T00:00:00Z",
+        "meterId": "53878f7f-cc9b-55f9-9c02-ae05829d0b20",
+        "meterName": "NC24ads_A100_v4",
+        "productId": "DZH318Z09TGJ",
+        "skuId": "DZH318Z09TGJ/004X",
+        "productName": "NCads A100 v4 Series Linux",
+        "skuName": "Standard_NC24ads_A100_v4",
+        "serviceName": "Virtual Machines",
+        "serviceId": "DZH313Z7MMC8",
+        "serviceFamily": "Compute",
+        "unitOfMeasure": "1 Hour",
+        "type": "Consumption",
+        "isPrimaryMeterRegion": true,
+        "armSkuName": "Standard_NC24ads_A100_v4",
+        "savingsPlan": [
+          {
+            "unitPrice": 3.1720998,
+            "retailPrice": 3.1720998,
+            "term": "3 Years"
+          },
+          {
+            "unitPrice": 4.2802008,
+            "retailPrice": 4.2802008,
+            "term": "1 Year"
+          }
+        ]
+      }
+    }
+  ]
+}

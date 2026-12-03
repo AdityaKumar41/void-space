@@ -17,7 +17,12 @@ import {
   withPlatform,
   withTenant,
 } from '@void-space/db';
-import { ROLE_PERMISSIONS, type AuthPrincipal, type Role, type SessionUser } from '@void-space/types';
+import {
+  ROLE_PERMISSIONS,
+  type AuthPrincipal,
+  type Role,
+  type SessionUser,
+} from '@void-space/types';
 import type { Permission } from '@void-space/types';
 
 import {
@@ -112,7 +117,11 @@ export interface ChangePasswordInput {
 }
 
 export interface AuthService {
-  register(input: RegisterInput, context: SessionRequestContext): Promise<AuthenticatedResult>;
+  register(
+    input: RegisterInput & { ageBand?: string },
+    context: SessionRequestContext,
+    mode?: 'learner' | 'teacher',
+  ): Promise<AuthenticatedResult>;
   login(
     input: LoginInput,
     context: SessionRequestContext,
@@ -138,7 +147,10 @@ export interface AuthService {
     tenantId: string,
     context: SessionRequestContext,
   ): Promise<AuthenticatedResult>;
-  acceptInvite(input: InviteAcceptInput, context: SessionRequestContext): Promise<AuthenticatedResult>;
+  acceptInvite(
+    input: InviteAcceptInput,
+    context: SessionRequestContext,
+  ): Promise<AuthenticatedResult>;
   /** Session list for the account settings screen. */
   listSessions(principal: AuthPrincipal): Promise<
     {
@@ -200,6 +212,42 @@ export async function loadMemberships(email: string): Promise<PersonMembership[]
   }));
 }
 
+/** A shared email is discovery data, never proof that two tenant accounts have one owner. */
+export async function loadVerifiedMemberships(identity: {
+  email: string;
+  userId: string;
+  tenantId: string;
+}): Promise<PersonMembership[]> {
+  const [source, memberships] = await Promise.all([
+    withTenant(identity.tenantId, (db) =>
+      db.user.findUniqueOrThrow({
+        where: { id: identity.userId },
+        select: { id: true, googleId: true, passwordHash: true },
+      }),
+    ),
+    loadMemberships(identity.email),
+  ]);
+  const candidates = await withPlatform((db) =>
+    db.user.findMany({
+      where: { id: { in: memberships.map((m) => m.userId) } },
+      select: { id: true, googleId: true, passwordHash: true, learningProfile: true },
+    }),
+  );
+  return memberships.filter((m) => {
+    if (m.status !== 'active' || m.tenantStatus !== 'active') return false;
+    if (m.userId === source.id) return true;
+    const target = candidates.find((c) => c.id === m.userId);
+    const peers = (target?.learningProfile as { verifiedLearningPeers?: unknown } | null)
+      ?.verifiedLearningPeers;
+    return (
+      !!target &&
+      (Boolean(source.googleId && source.googleId === target.googleId) ||
+        Boolean(source.passwordHash && source.passwordHash === target.passwordHash) ||
+        (Array.isArray(peers) && peers.includes(source.id)))
+    );
+  });
+}
+
 function permissionsFor(roles: readonly Role[]): Permission[] {
   const granted = new Set<Permission>();
   for (const role of roles) {
@@ -251,7 +299,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     readonly tenantId: string;
     readonly roles: readonly Role[];
   }): Promise<SessionUser> {
-    const memberships = await loadMemberships(params.email);
+    const memberships = await loadVerifiedMemberships(params);
     const current = memberships.find((membership) => membership.userId === params.userId);
 
     return {
@@ -336,9 +384,15 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
 
   // ------------------------------------------------------------------ register
   async function register(
-    input: RegisterInput,
+    input: RegisterInput & { ageBand?: string },
     context: SessionRequestContext,
+    mode?: 'learner' | 'teacher',
   ): Promise<AuthenticatedResult> {
+    if (mode && (await loadMemberships(input.email)).length)
+      throw new ConflictError(
+        'This email already has an account. Sign in to continue.',
+        'ACCOUNT_EXISTS',
+      );
     const slug = slugify(input.organizationSlug ?? input.organizationName);
     if (slug.length < 2) {
       throw new ConflictError('Organization name must contain letters or digits', 'INVALID_SLUG');
@@ -357,7 +411,13 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     // The tenant context must equal the new tenant's id for the `tenants` policy.
     const createdUserId = await withTenant(tenantId, async (db) => {
       await db.tenant.create({
-        data: { id: tenantId, name: input.organizationName, slug, status: 'active' },
+        data: {
+          id: tenantId,
+          name: input.organizationName,
+          slug,
+          status: 'active',
+          kind: mode ? 'personal' : 'organization',
+        },
       });
       await db.tenantSettings.create({
         data: {
@@ -375,12 +435,17 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           fullName: input.fullName,
           passwordHash,
           status: 'active',
+          ...(mode
+            ? { learningProfile: { ageBand: input.ageBand, persona: mode, language: 'en' } }
+            : {}),
         },
         select: { id: true },
       });
 
       const role = await db.role.findUnique({
-        where: { name: 'TenantAdmin' },
+        where: {
+          name: mode === 'teacher' ? 'Creator' : mode === 'learner' ? 'Learner' : 'TenantAdmin',
+        },
         select: { id: true },
       });
       if (!role) {
@@ -410,7 +475,10 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
           entityId: user.id,
           actorId: user.id,
           actorLabel,
-          afterState: { email: input.email, role: 'TenantAdmin' },
+          afterState: {
+            email: input.email,
+            role: mode === 'teacher' ? 'Creator' : mode === 'learner' ? 'Learner' : 'TenantAdmin',
+          },
         },
         db,
       );
@@ -452,7 +520,7 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       throw new UnauthenticatedError('Invalid email or password', 'INVALID_CREDENTIALS');
     }
 
-    const matching = [];
+    const matching: typeof candidates = [];
     for (const candidate of candidates) {
       if (await verifyPassword(input.password, candidate.passwordHash)) matching.push(candidate);
     }
@@ -476,6 +544,27 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       throw new UnauthenticatedError('Invalid email or password', 'INVALID_CREDENTIALS');
     }
 
+    // A successful password check proves these memberships belong to the same account owner.
+    if (matching.length > 1)
+      for (const member of matching)
+        await withTenant(member.tenantId, async (db) => {
+          const user = await db.user.findUniqueOrThrow({ where: { id: member.id } });
+          const profile = (user.learningProfile ?? {}) as { verifiedLearningPeers?: string[] };
+          await db.user.update({
+            where: { id: member.id },
+            data: {
+              learningProfile: {
+                ...profile,
+                verifiedLearningPeers: [
+                  ...new Set([
+                    ...(profile.verifiedLearningPeers ?? []),
+                    ...matching.map((m) => m.id),
+                  ]),
+                ],
+              },
+            },
+          });
+        });
     const chosen =
       (input.tenantId
         ? matching.find((candidate) => candidate.tenantId === input.tenantId)
@@ -787,6 +876,26 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     if (!target) {
       throw new ForbiddenError('You are not a member of that workspace', 'NOT_A_MEMBER');
     }
+    if (target.userId !== principal.userId) {
+      const sourceUser = await withTenant(principal.tenantId, (db) =>
+        db.user.findUniqueOrThrow({ where: { id: principal.userId } }),
+      );
+      const targetUser = await withTenant(tenantId, (db) =>
+        db.user.findUniqueOrThrow({ where: { id: target.userId } }),
+      );
+      const peers =
+        (targetUser.learningProfile as { verifiedLearningPeers?: string[] } | null)
+          ?.verifiedLearningPeers ?? [];
+      if (
+        !(sourceUser.googleId && sourceUser.googleId === targetUser.googleId) &&
+        !(sourceUser.passwordHash && sourceUser.passwordHash === targetUser.passwordHash) &&
+        !peers.includes(sourceUser.id)
+      )
+        throw new ForbiddenError(
+          'Sign in to the target workspace or accept its invitation to verify ownership before switching',
+          'IDENTITY_PROOF_REQUIRED',
+        );
+    }
     if (target.tenantStatus === 'suspended') {
       throw new ForbiddenError('This workspace has been suspended', 'TENANT_SUSPENDED');
     }
@@ -859,6 +968,16 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     const actorLabel = `${input.fullName} <${invite.email}>`;
 
     const createdUserId = await withTenant(invite.tenantId, async (db) => {
+      await db.$queryRaw`SELECT id FROM invites WHERE id=${invite.id}::uuid FOR UPDATE`;
+      const current = await db.invite.findUnique({ where: { id: invite.id } });
+      if (!current || current.tokenHash !== parsed.tokenHash) throw new NotFoundError('Invitation');
+      if (current.acceptedAt)
+        throw new ConflictError('This invitation has already been accepted', 'INVITE_ALREADY_USED');
+      if (current.expiresAt.getTime() <= Date.now())
+        throw new ConflictError('This invitation has expired', 'INVITE_EXPIRED');
+      const tenant = await db.tenant.findUniqueOrThrow({ where: { id: invite.tenantId } });
+      if (tenant.status !== 'active')
+        throw new ForbiddenError('This workspace has been suspended', 'TENANT_SUSPENDED');
       // The invitee may already exist in this tenant (re-invited after leaving).
       const existing = await db.user.findUnique({
         where: { tenantId_email: { tenantId: invite.tenantId, email: invite.email } },
@@ -993,4 +1112,3 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
     listSessions,
   };
 }
-

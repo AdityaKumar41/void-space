@@ -12,6 +12,7 @@
 import { ASSET_LICENSE_REGISTRY_ABI } from '@void-space/types';
 import {
   createPublicClient,
+  decodeEventLog,
   createWalletClient,
   http,
   type Address,
@@ -25,6 +26,8 @@ export interface OnChainLicense {
   readonly assetId: string;
   readonly ipfsCid: string;
   readonly licenseTermsHash: `0x${string}`;
+  readonly metadataCid?: string;
+  readonly metadataSet?: boolean;
   readonly mintedAt: bigint;
   readonly revoked: boolean;
   readonly revokedReason: string;
@@ -65,7 +68,10 @@ export interface ChainClient {
   readonly contractAddress: Address;
   readonly publisher: Address;
   mint(params: MintParams): Promise<MintResult>;
-  revoke(tokenId: bigint, reason: string): Promise<{ txHash: Hash; blockNumber: bigint; gasUsed: bigint }>;
+  revoke(
+    tokenId: bigint,
+    reason: string,
+  ): Promise<{ txHash: Hash; blockNumber: bigint; gasUsed: bigint }>;
   setMetadataCid(tokenId: bigint, cid: string): Promise<{ txHash: Hash }>;
   getLicense(tokenId: bigint): Promise<OnChainLicense | null>;
   totalMinted(): Promise<bigint>;
@@ -96,14 +102,18 @@ const ABI = ASSET_LICENSE_REGISTRY_ABI as never;
 
 export function createChainClient(options: ChainClientOptions): ChainClient {
   if (options.chainId !== undefined && options.chainId !== avalancheFuji.id) {
-    throw new Error(`Unsupported chain id ${options.chainId}; the licensing worker requires Avalanche Fuji (${avalancheFuji.id})`);
+    throw new Error(
+      `Unsupported chain id ${options.chainId}; the licensing worker requires Avalanche Fuji (${avalancheFuji.id})`,
+    );
   }
   const account = privateKeyToAccount(
-    (options.privateKey.startsWith('0x') ? options.privateKey : `0x${options.privateKey}`) as `0x${string}`,
+    (options.privateKey.startsWith('0x')
+      ? options.privateKey
+      : `0x${options.privateKey}`) as `0x${string}`,
   );
   const contractAddress = options.contractAddress as Address;
 
-const chain = avalancheFuji;
+  const chain = avalancheFuji;
   const publicClient = createPublicClient({ chain, transport: http(options.rpcUrl) });
   const walletClient = createWalletClient({
     account,
@@ -145,9 +155,26 @@ const chain = avalancheFuji;
         throw new Error(`mintLicense reverted in block ${receipt.blockNumber} (tx ${txHash})`);
       }
 
-      // The contract's token counter is 1-based, so the total after the transaction is the
-      // id that was just minted — cheaper than decoding event topics by hand.
-      const tokenId = await totalMinted();
+      // Decode this receipt, not the global counter: another publisher may mint
+      // between our confirmation and a totalMinted read.
+      const event = receipt.logs
+        .flatMap((log) => {
+          if (log.address.toLowerCase() !== contractAddress.toLowerCase()) return [];
+          try {
+            const decoded = decodeEventLog({
+              abi: ASSET_LICENSE_REGISTRY_ABI,
+              data: log.data,
+              topics: log.topics,
+            });
+            return decoded.eventName === 'LicenseMinted' ? [decoded.args] : [];
+          } catch {
+            return [];
+          }
+        })
+        .find((args) => args.assetId === params.assetId);
+      if (!event)
+        throw new Error(`Mint receipt ${txHash} contains no matching LicenseMinted event`);
+      const tokenId = event.tokenId;
 
       return {
         tokenId,
@@ -185,22 +212,21 @@ const chain = avalancheFuji;
         args: [tokenId, cid],
       });
       const txHash = await walletClient.writeContract(request);
-      await publicClient.waitForTransactionReceipt({ hash: txHash });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      if (receipt.status !== 'success')
+        throw new Error(`Licence metadata transaction reverted: ${txHash}`);
       return { txHash };
     },
 
     async getLicense(tokenId) {
-      try {
-        const record = (await publicClient.readContract({
-          address: contractAddress,
-          abi: ABI,
-          functionName: 'getLicense',
-          args: [tokenId],
-        })) as OnChainLicense;
-        return record;
-      } catch {
-        return null;
-      }
+      // RPC failures are not proof that a token is absent. Propagate them so a
+      // retry never mints a duplicate after an interrupted lookup.
+      return (await publicClient.readContract({
+        address: contractAddress,
+        abi: ABI,
+        functionName: 'getLicense',
+        args: [tokenId],
+      })) as OnChainLicense;
     },
 
     totalMinted,

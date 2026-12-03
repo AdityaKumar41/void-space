@@ -1,18 +1,6 @@
-/*
- * VOID·SPACE — design system.
- *
- * Direction: "Ethereal Glass" for a 3D asset marketplace. Deep OLED ground, two very low-opacity
- * radial light sources so the page has depth instead of being flat black, glass only on the layers
- * that float above content (headers, dialogs, toolbars), and a single violet accent kept for the
- * things that deserve attention: the primary action, the active nav item, a live licence.
- *
- * The previous system was a "tactical telemetry" terminal — monospace everywhere, zero radius, no
- * shadows, all-caps micro-labels. It was coherent, but it read as an instrument panel, which is the
- * wrong impression for a marketplace whose whole point is that 3D objects look good. This keeps the
- * data density and the honesty of the states, and changes the presentation.
- *
- * Class names are unchanged on purpose: screens that have not been restructured yet inherit the new
- * language and stay consistent rather than half-old, half-new.
+/* Void Space uses one light palette, neutral surfaces and the heat-orange accent.
+ * Shared semantic tokens serve learning, marketplace and asset management.
+ * Interactive 3D scenes retain their own rendering colours.
  */
 
 /*
@@ -99,6 +87,77 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Shared light palette for learning, marketplace and asset tools. */
+:root {
+  --radius: 10px;
+  --vs-bg: #fff;
+  --vs-surface: #fff;
+  --vs-surface-2: #f7f7f7;
+  --vs-surface-3: #ededed;
+  --vs-line: #e5e5e9;
+  --vs-line-strong: #c6c6cf;
+  --vs-fg: #17181d;
+  --vs-fg-dim: #62646d;
+  --vs-fg-faint: #6b6d76;
+  --vs-accent: var(--fc-heat);
+  --vs-accent-warm: var(--fc-heat-warm);
+  --vs-accent-ink: #262626;
+  --vs-signal: #42c366;
+  --vs-axis-x: #fa5d19;
+  --vs-axis-y: #42c366;
+  --vs-axis-z: #2a6dfb;
+  --vs-draft: #8f8f8f;
+  --vs-pending: #806016;
+  --vs-review: #9061ff;
+  --vs-approved: #257448;
+  --vs-published: #257448;
+  --vs-rejected: #eb3424;
+  --vs-revision: var(--fc-heat);
+  --vs-select-chevron: url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%2212%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%23737373%22%20stroke-width=%222%22%3E%3Cpath%20d=%22m6%209%206%206%206-6%22/%3E%3C/svg%3E');
+  --vs-font-sans:
+    'Plus Jakarta Sans', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --vs-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --vs-font-display: var(--vs-font-sans);
+  --vs-radius-sm: 8px;
+  --vs-radius: 12px;
+  --vs-radius-lg: 16px;
+  --vs-shadow: 0 2px 10px #00000008;
+  --vs-shadow-lg: 0 16px 48px #00000014;
+  --vs-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --vs-gutter: clamp(16px, 4vw, 32px);
+  --vs-max: 1200px;
+  --fc-heat: #fa5d19;
+  --fc-heat-dim: #c9480f;
+  --fc-heat-warm: #ff7a3d;
+  --fc-bg: #fff;
+  --fc-bg-lighter: #f5f5f5;
+  --fc-surface: #fff;
+  --fc-surface-raised: #f4f4f4;
+  --fc-fg: #17181d;
+  --fc-heat-4: rgba(250, 93, 25, 0.04);
+  --fc-heat-8: rgba(250, 93, 25, 0.08);
+  --fc-heat-12: rgba(250, 93, 25, 0.12);
+  --fc-heat-16: rgba(250, 93, 25, 0.16);
+  --fc-heat-20: rgba(250, 93, 25, 0.2);
+  --fc-heat-40: rgba(250, 93, 25, 0.4);
+  --fc-a-4: rgba(20, 20, 20, 0.04);
+  --fc-a-6: rgba(20, 20, 20, 0.06);
+  --fc-a-8: rgba(20, 20, 20, 0.08);
+  --fc-a-12: rgba(20, 20, 20, 0.12);
+  --fc-a-16: rgba(20, 20, 20, 0.16);
+  --fc-a-24: rgba(20, 20, 20, 0.24);
+  --fc-a-40: rgba(20, 20, 20, 0.4);
+  --fc-a-56: rgba(20, 20, 20, 0.56);
+  --fc-a-72: rgba(20, 20, 20, 0.72);
+  --fc-shadow-heat:
+    inset 0 -6px 12px 0 rgba(255, 0, 0, 0.2), 0 0.6px 0.8px 0 rgba(255, 139, 0, 0.22),
+    0 1.3px 1.7px 0 rgba(255, 139, 0, 0.19), 0 2.5px 3.1px 0 rgba(255, 139, 0, 0.16),
+    0 4.4px 5.5px 0 rgba(255, 139, 0, 0.13), 0 8.3px 10.3px 0 rgba(255, 139, 0, 0.1),
+    0 2px 4px 0 rgba(250, 93, 25, 0.3);
+  --vs-dur: 200ms;
+  --os-max: 1560px;
+}
+
 /*
  * TOKENS — "Foundry" direction.
  *
@@ -117,76 +176,6 @@
  *     nothing decorative competes with it.
  *  3. **Paper primary, ink on top.** The strongest action is the least coloured button on the page.
  */
-:root {
-  /* --- ground: graphite, layered so elevation is legible without glow -------------------- */
-  --vs-bg: #08080a;
-  --vs-surface: #101013;
-  --vs-surface-2: #16161a;
-  --vs-surface-3: #1d1d22;
-  --vs-line: #232329;
-  --vs-line-strong: #34343d;
-
-  /* --- text ramp ------------------------------------------------------------------------ */
-  --vs-fg: #f3f3f5;
-  --vs-fg-dim: #9d9daa;
-  --vs-fg-faint: #6c6c7a;
-
-  /* --- interactive accent: cobalt. Links, focus, selected state. Never decorative. -------- */
-  --vs-accent: #6ea8fe;
-  --vs-accent-warm: #9dc4ff;
-  /* Text that sits on the paper (primary) button. */
-  --vs-accent-ink: #0a0a0c;
-
-  /* Verification / live. Reserved for the provenance claim: a valid licence, a pinned CID. */
-  --vs-signal: #3ddc97;
-  /* --- the second signal, used by the 3D studio for axes and measurement ---------------- */
-  --vs-axis-x: #ff6b6b;
-  --vs-axis-y: #6ee7a8;
-  --vs-axis-z: #6ea8fe;
-
-  /* Lifecycle status encodings (SRS §5.1), tuned for a dark ground. */
-  --vs-draft: #8b8b99;
-  --vs-pending: #e8b13f;
-  --vs-review: #f08a6c;
-  --vs-approved: #3ddc97;
-  --vs-published: #6ef0b4;
-  --vs-rejected: #f0655f;
-  --vs-revision: #e8b13f;
-
-  /*
-   * The select affordance.
-   *
-   * A percent-encoded SVG, so the URI contains no space or quote and can therefore live in a custom
-   * property. It is here rather than in a Tailwind theme key on purpose: `tailwind-merge` cannot tell
-   * an unrecognised `bg-` value apart from a background *colour*, so any custom `bg-…` key sharing a
-   * `cn()` call with another `bg-…` class silently deletes it — `cn('bg-surface', 'bg-select-chevron')`
-   * keeps only one of the two, and which one it keeps depends on what else is in the string. A token
-   * read by a plain CSS rule cannot be lost that way.
-   */
-  --vs-select-chevron: url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2212%22%20height=%2212%22%20viewBox=%220%200%2024%2024%22%20fill=%22none%22%20stroke=%22%23737373%22%20stroke-width=%222%22%3E%3Cpath%20d=%22m6%209%206%206%206-6%22/%3E%3C/svg%3E');
-
-  /* --- type ----------------------------------------------------------------------------- */
-  --vs-font-sans:
-    'Plus Jakarta Sans', 'Segoe UI', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --vs-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* An editorial serif for catalogue headings. Self-hosted like the rest (see the @font-face notes). */
-  --vs-font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
-
-  /* --- geometry: tighter than before. Big pill radii read as "template". ---------------- */
-  --vs-radius-sm: 6px;
-  --vs-radius: 10px;
-  --vs-radius-lg: 14px;
-
-  /* Neutral elevation. No coloured bloom: that is what made the old build look generated. */
-  --vs-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 8px 24px -12px rgba(0, 0, 0, 0.8);
-  --vs-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.65), 0 32px 64px -24px rgba(0, 0, 0, 0.9);
-
-  --vs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-  /* --- spacing rhythm: one scale, so vertical space is a decision and not a guess -------- */
-  --vs-gutter: clamp(16px, 3.2vw, 40px);
-  --vs-max: 1440px;
-}
 
 html,
 body {
@@ -231,15 +220,15 @@ body {
 }
 
 /*
- * `vs-card-well` holds thumbnails and model canvases. A studio drop is a flat neutral with a soft
+ * `vs-card-well` holds thumbnails and model canvases. A viewer backdrop is a flat neutral with a soft
  * top light — the same trick a photographer uses so the object separates from its background.
  */
-.studio-viewport {
+.model-viewer-viewport {
   background: radial-gradient(120% 90% at 50% 0%, #1e1e24 0%, #131317 52%, #0c0c0f 100%);
 }
 
 /* ============================================================================================
- * 3D STUDIO
+ * 3D VIEWER
  *
  * The viewer is the product, so its chrome is dense, monospaced where it counts, and out of the
  * way. Every control here answers a question a 3D artist actually asks of a file they are about to
@@ -247,7 +236,7 @@ body {
  * the real dimensions, how many materials and textures are in it, and does it animate.
  * ========================================================================================== */
 
-.studio {
+.model-viewer {
   position: relative;
   width: 100%;
   height: 100%;
@@ -255,20 +244,20 @@ body {
   background: #0c0c0f;
 }
 
-.studio-viewport {
+.model-viewer-viewport {
   position: absolute;
   inset: 0;
   touch-action: none;
 }
 
-.studio-viewport canvas {
+.model-viewer-viewport canvas {
   display: block;
   outline: none;
 }
 
 /* --- top toolbar: segmented controls, left aligned ---------------------------------------- */
 
-.studio-top {
+.model-viewer-top {
   position: absolute;
   top: 10px;
   left: 10px;
@@ -281,11 +270,11 @@ body {
   pointer-events: none;
 }
 
-.studio-top > * {
+.model-viewer-top > * {
   pointer-events: auto;
 }
 
-.studio-group {
+.model-viewer-group {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -297,11 +286,11 @@ body {
   -webkit-backdrop-filter: blur(8px);
 }
 
-.studio-top .studio-spacer {
+.model-viewer-top .model-viewer-spacer {
   margin-left: auto;
 }
 
-.studio-btn {
+.model-viewer-btn {
   border: 0;
   background: transparent;
   color: var(--vs-fg-faint);
@@ -317,24 +306,24 @@ body {
     color 120ms var(--vs-ease);
 }
 
-.studio-btn:hover {
+.model-viewer-btn:hover {
   color: var(--vs-fg);
   background: var(--vs-surface-3);
 }
 
-.studio-btn[aria-pressed='true'] {
+.model-viewer-btn[aria-pressed='true'] {
   color: var(--vs-accent-ink);
   background: var(--vs-fg);
   font-weight: 600;
 }
 
-.studio-btn:focus-visible {
+.model-viewer-btn:focus-visible {
   outline: 2px solid var(--vs-accent);
   outline-offset: 1px;
 }
 
 /* A label that names a group without shouting. */
-.studio-group-label {
+.model-viewer-group-label {
   font-family: var(--vs-font-sans);
   font-size: 10.5px;
   font-weight: 600;
@@ -349,7 +338,7 @@ body {
 
 /* --- bottom strip: identity + integrity ---------------------------------------------------- */
 
-.studio-bottom {
+.model-viewer-bottom {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -364,7 +353,7 @@ body {
   background: linear-gradient(to top, rgba(8, 8, 10, 0.94), rgba(8, 8, 10, 0.35) 70%, transparent);
 }
 
-.studio-meta {
+.model-viewer-meta {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -375,26 +364,26 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.studio-meta a {
+.model-viewer-meta a {
   color: var(--vs-fg-faint);
   text-decoration: none;
 }
 
-.studio-meta a:hover {
+.model-viewer-meta a:hover {
   color: var(--vs-fg);
 }
 
-.studio-ok {
+.model-viewer-ok {
   color: var(--vs-signal);
 }
 
-.studio-warn {
+.model-viewer-warn {
   color: var(--vs-rejected);
 }
 
 /* --- hint --------------------------------------------------------------------------------- */
 
-.studio-hint {
+.model-viewer-hint {
   position: absolute;
   bottom: 46px;
   left: 50%;
@@ -411,14 +400,14 @@ body {
 }
 
 @media (max-width: 720px) {
-  .studio-hint {
+  .model-viewer-hint {
     display: none;
   }
 }
 
 /* --- stats panel -------------------------------------------------------------------------- */
 
-.studio-panel {
+.model-viewer-panel {
   position: absolute;
   top: 56px;
   right: 10px;
@@ -434,7 +423,7 @@ body {
   box-shadow: var(--vs-shadow-lg);
 }
 
-.studio-panel-head {
+.model-viewer-panel-head {
   position: sticky;
   top: 0;
   display: flex;
@@ -449,19 +438,19 @@ body {
   color: var(--vs-fg);
 }
 
-.studio-panel-body {
+.model-viewer-panel-body {
   padding: 4px 12px 12px;
 }
 
-.studio-section {
+.model-viewer-section {
   padding-top: 11px;
 }
 
-.studio-section + .studio-section {
+.model-viewer-section + .model-viewer-section {
   border-top: 1px solid var(--vs-line);
 }
 
-.studio-row {
+.model-viewer-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -471,7 +460,7 @@ body {
   color: var(--vs-fg-faint);
 }
 
-.studio-row b {
+.model-viewer-row b {
   font-family: var(--vs-font-mono);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -479,7 +468,7 @@ body {
   letter-spacing: -0.01em;
 }
 
-.studio-swatch {
+.model-viewer-swatch {
   width: 11px;
   height: 11px;
   border-radius: 3px;
@@ -490,7 +479,7 @@ body {
   margin-right: 6px;
 }
 
-.studio-mat {
+.model-viewer-mat {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -500,13 +489,13 @@ body {
   color: var(--vs-fg-dim);
 }
 
-.studio-mat span {
+.model-viewer-mat span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.studio-mat em {
+.model-viewer-mat em {
   font-style: normal;
   font-family: var(--vs-font-mono);
   font-size: 11px;
@@ -516,7 +505,7 @@ body {
 
 /* --- animation transport ------------------------------------------------------------------- */
 
-.studio-transport {
+.model-viewer-transport {
   position: absolute;
   left: 10px;
   right: 10px;
@@ -533,14 +522,14 @@ body {
   -webkit-backdrop-filter: blur(9px);
 }
 
-.studio-transport input[type='range'] {
+.model-viewer-transport input[type='range'] {
   flex: 1;
   min-width: 80px;
   accent-color: var(--vs-accent);
   height: 3px;
 }
 
-.studio-transport select {
+.model-viewer-transport select {
   background: var(--vs-surface-2);
   border: 1px solid var(--vs-line-strong);
   border-radius: 5px;
@@ -550,7 +539,7 @@ body {
   max-width: 168px;
 }
 
-.studio-clip-time {
+.model-viewer-clip-time {
   font-family: var(--vs-font-mono);
   font-size: 11px;
   color: var(--vs-fg-faint);
@@ -560,7 +549,7 @@ body {
 
 /* --- loading + fault ---------------------------------------------------------------------- */
 
-.studio-loading {
+.model-viewer-loading {
   position: absolute;
   inset: 0;
   z-index: 14;
@@ -572,7 +561,7 @@ body {
   background: rgba(8, 8, 10, 0.72);
 }
 
-.studio-loading-track {
+.model-viewer-loading-track {
   width: 168px;
   height: 3px;
   border-radius: 2px;
@@ -580,14 +569,14 @@ body {
   overflow: hidden;
 }
 
-.studio-loading-track i {
+.model-viewer-loading-track i {
   display: block;
   height: 100%;
   background: var(--vs-accent);
   transition: width 180ms linear;
 }
 
-.studio-fault {
+.model-viewer-fault {
   display: flex;
   height: 100%;
   align-items: center;
@@ -596,11 +585,11 @@ body {
   overflow-y: auto;
 }
 
-.studio-fault-inner {
+.model-viewer-fault-inner {
   max-width: 430px;
 }
 
-.studio-fault code {
+.model-viewer-fault code {
   display: block;
   margin-top: 12px;
   padding: 9px 11px;
@@ -615,26 +604,26 @@ body {
 
 /* --- fullscreen --------------------------------------------------------------------------- */
 
-.studio:fullscreen {
+.model-viewer:fullscreen {
   border-radius: 0;
   background: #0a0a0c;
 }
 
 /* Below 860px the toolbar would collide with the panel: hide the panel instead of stacking. */
 @media (max-width: 860px) {
-  .studio-panel {
+  .model-viewer-panel {
     display: none;
   }
 }
 
 /*
- * The studio fills whatever stage it is dropped into. Scoped to `.studio` rather than any child
+ * The viewer fills whatever stage it is dropped into. Scoped to `.model-viewer` rather than any child
  * div: the hero already supplies its own frame, and a blanket rule would stretch unrelated
  * children of the same box.
  */
 
 /* ------------------------------------------------------------------------------------------------
-   Studio controls, v2 — a real inspection tool.
+   Viewer controls, v2 — a real inspection tool.
 
    The control bar now carries every professional viewing mode, so it grew from 15 to 23 buttons. Three
    changes keep that from reading as clutter: the keyboard shortcut is printed on every button (so the
@@ -643,7 +632,7 @@ body {
    ------------------------------------------------------------------------------------------------ */
 
 /* The shortcut chip. Deliberately low-contrast: it is a mnemonic, not a label. */
-.studio-btn kbd {
+.model-viewer-btn kbd {
   margin-left: 5px;
   padding: 1px 3px;
   border: 1px solid var(--vs-line-strong);
@@ -658,19 +647,19 @@ body {
 }
 
 /* On the active control the chip inverts with the button, or it disappears into the fill. */
-.studio-btn[aria-pressed='true'] kbd {
+.model-viewer-btn[aria-pressed='true'] kbd {
   border-color: rgba(0, 0, 0, 0.22);
   background: rgba(0, 0, 0, 0.12);
   color: inherit;
   opacity: 0.75;
 }
 
-.studio-btn:disabled kbd {
+.model-viewer-btn:disabled kbd {
   opacity: 0.4;
 }
 
 /* Separates a modifier (projection) from the set it modifies (viewpoints). */
-.studio-divider {
+.model-viewer-divider {
   width: 1px;
   align-self: stretch;
   margin: 2px 4px;
@@ -678,7 +667,7 @@ body {
 }
 
 /* Tiny preview of the current backdrop, so cycling it is not a blind click. */
-.studio-swatch {
+.model-viewer-swatch {
   display: inline-block;
   width: 11px;
   height: 11px;
@@ -688,19 +677,19 @@ body {
   vertical-align: -1px;
 }
 
-.studio-swatch[data-backdrop='stage'] {
+.model-viewer-swatch[data-backdrop='stage'] {
   background: linear-gradient(160deg, #3a3a44, #14141a);
 }
 
-.studio-swatch[data-backdrop='night'] {
+.model-viewer-swatch[data-backdrop='night'] {
   background: #08080a;
 }
 
-.studio-swatch[data-backdrop='paper'] {
+.model-viewer-swatch[data-backdrop='paper'] {
   background: linear-gradient(160deg, #fbfbfd, #c9c9d0);
 }
 
-.studio-hint-sep {
+.model-viewer-hint-sep {
   display: inline-block;
   width: 1px;
   height: 10px;
@@ -710,25 +699,25 @@ body {
   vertical-align: -1px;
 }
 
-.studio-hint strong {
+.model-viewer-hint strong {
   color: var(--vs-fg);
   font-weight: 600;
 }
 
 /* Tighter buttons: 23 of them have to fit two rows on a laptop, not four. */
-.studio-btn {
+.model-viewer-btn {
   padding: 4px 7px;
   font-size: 11.5px;
 }
 
-.studio-group-label {
+.model-viewer-group-label {
   letter-spacing: 0.04em;
   text-transform: lowercase;
   font-style: italic;
 }
 
 /* ============================================================================================
- * Readability pass over the 3D studio chrome
+ * Readability pass over the 3D viewer chrome
  * --------------------------------------------------------------------------------------------
  * The group labels ("surface", "camera", "overlays") were rendering in `--vs-fg-faint` at 10.5px,
  * which measures about 2.6:1 against the toolbar — below the 4.5:1 that body text needs, and these
@@ -736,7 +725,7 @@ body {
  * shading versus which changes the camera. There are two competing rule sets for this element in
  * this file, so the fix is stated once, last, and with the reasoning attached.
  */
-.studio-group-label {
+.model-viewer-group-label {
   color: var(--vs-fg-dim);
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -744,16 +733,16 @@ body {
 
 /* The keyboard chips on the buttons are secondary information, but they were faded to the point of
    being unreadable. They still sit behind the labels, just legibly. */
-.studio-btn kbd {
+.model-viewer-btn kbd {
   color: var(--vs-fg-dim);
 }
 
-.studio-btn[aria-pressed='true'] kbd {
+.model-viewer-btn[aria-pressed='true'] kbd {
   color: var(--vs-fg);
 }
 
 /* ============================================================================================
- * STUDIO LAYOUT — the chrome gets its own space
+ * VIEWER LAYOUT — the chrome gets its own space
  * --------------------------------------------------------------------------------------------
  * Every control in this viewer used to float *on top of* the model: the toolbar, the transport,
  * the inventory panel and the integrity strip were absolutely positioned over the canvas. That is a
@@ -761,7 +750,7 @@ body {
  * sits behind buttons cannot be judged — you cannot tell a lighting artefact from a toolbar shadow,
  * and an object that a control covers is an object you have not inspected.
  *
- * So the studio is now a grid of named regions, and each piece of chrome occupies one. DOM order is
+ * So the viewer is now a grid of named regions, and each piece of chrome occupies one. DOM order is
  * unchanged (the viewport is still first), because grid areas place items independently of order —
  * which is what makes this a layout change rather than a rewrite of the markup.
  *
@@ -770,7 +759,7 @@ body {
  * The `dock` column only exists when the inventory is open: the second track is `auto`, so an absent
  * panel collapses to zero width instead of leaving a gutter beside the canvas.
  * ========================================================================================== */
-.studio {
+.model-viewer {
   display: grid;
   grid-template-areas:
     'toolbar'
@@ -784,7 +773,7 @@ body {
 }
 
 @media (min-width: 1080px) {
-  .studio {
+  .model-viewer {
     grid-template-areas:
       'toolbar   toolbar'
       'transport transport'
@@ -797,12 +786,12 @@ body {
 }
 
 /* The one genuine overlay that remains, and only while bytes are in flight. */
-.studio-loading {
+.model-viewer-loading {
   grid-area: viewport;
 }
 
 /* --- toolbar: a real row above the canvas ------------------------------------------------ */
-.studio-top {
+.model-viewer-top {
   grid-area: toolbar;
   position: static;
   inset: auto;
@@ -818,14 +807,14 @@ body {
  * solid surface, the blur is both pointless and expensive — `backdrop-filter` forces a compositor
  * layer per group for an effect nobody can see.
  */
-.studio-group {
+.model-viewer-group {
   background: var(--vs-surface-3);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 /* --- viewport: the model, and nothing else ------------------------------------------------ */
-.studio-viewport {
+.model-viewer-viewport {
   grid-area: viewport;
   position: relative;
   inset: auto;
@@ -834,7 +823,7 @@ body {
 }
 
 /* --- inventory dock ----------------------------------------------------------------------- */
-.studio-dock {
+.model-viewer-dock {
   grid-area: dock;
   overflow-y: auto;
   max-height: 46vh;
@@ -843,7 +832,7 @@ body {
 }
 
 @media (min-width: 1080px) {
-  .studio-dock {
+  .model-viewer-dock {
     width: 304px;
     max-height: none;
     border-top: 0;
@@ -852,7 +841,7 @@ body {
 }
 
 /* --- animation transport: its own row, tight under the toolbar ---------------------------- */
-.studio-transport {
+.model-viewer-transport {
   grid-area: transport;
   position: static;
   inset: auto;
@@ -869,7 +858,7 @@ body {
 }
 
 /* --- hint: a caption line, not a chip over the model --------------------------------------- */
-.studio-hint {
+.model-viewer-hint {
   grid-area: hint;
   position: static;
   inset: auto;
@@ -885,7 +874,7 @@ body {
 }
 
 /* --- status strip: identity + integrity ---------------------------------------------------- */
-.studio-bottom {
+.model-viewer-bottom {
   grid-area: status;
   position: static;
   inset: auto;
@@ -895,16 +884,16 @@ body {
 }
 
 /* Full screen: the same regions, filling the display. */
-.studio:fullscreen {
+.model-viewer:fullscreen {
   height: 100vh;
   background: #0c0c0f;
 }
 
 /*
- * The studio toolbar: wraps smoothly without horizontal scroll drift or swinging.
+ * The viewer toolbar: wraps smoothly without horizontal scroll drift or swinging.
  * Controls stay dockable, stable, and completely discoverable without trackpad jank.
  */
-.studio-top {
+.model-viewer-top {
   flex-wrap: wrap;
   overflow-x: visible;
   overflow-y: visible;
@@ -913,35 +902,35 @@ body {
 }
 
 /* Denser controls, still above the 4.5:1 contrast floor set earlier for these labels. */
-.studio-btn {
+.model-viewer-btn {
   padding: 4px 8px;
   font-size: 11.5px;
 }
 
-.studio-group {
+.model-viewer-group {
   padding: 2px;
   flex: none;
 }
 
 /* The actions sit at the end of the row and stay reachable without scrolling past every mode. */
-.studio-top {
+.model-viewer-top {
   align-items: flex-start;
   min-width: 0;
 }
 
-.studio-top .studio-spacer {
+.model-viewer-top .model-viewer-spacer {
   margin-left: auto;
 }
 
 /* Groups stay inside the stage. A single unwrapped row clipped Left, Right, Top,
    Bottom and Shadow against the viewport edge, so those controls looked dead. */
-.studio-group {
+.model-viewer-group {
   flex-wrap: wrap;
   max-width: 100%;
   align-items: center;
 }
 
-.studio-btn {
+.model-viewer-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -972,98 +961,8 @@ body {
 
 /* ------------------------------------------------------------------ tokens ---------------- */
 
-:root {
-  /* --- Firecrawl palette. Values are the Dark theme from DESIGN.md; the Light equivalents are in
-         the document, and the semantic names here are the only thing that would have to change. --- */
-  --fc-heat: #fa5d19;
-  --fc-heat-dim: #c9480f;
-  --fc-heat-warm: #ff7a3d;
-  --fc-bg: #0a0a0a;
-  --fc-bg-lighter: #141414;
-  --fc-surface: #171717;
-  --fc-surface-raised: #1f1f1f;
-  --fc-fg: #f5f5f5;
-
-  /* Heat at fixed opacities — the brand ramp, for tints, rails and the pressed state. */
-  --fc-heat-4: rgba(250, 93, 25, 0.04);
-  --fc-heat-8: rgba(250, 93, 25, 0.08);
-  --fc-heat-12: rgba(250, 93, 25, 0.12);
-  --fc-heat-16: rgba(250, 93, 25, 0.16);
-  --fc-heat-20: rgba(250, 93, 25, 0.2);
-  --fc-heat-40: rgba(250, 93, 25, 0.4);
-
-  /* Translucent neutrals. In Dark these are white-alpha, which is why every hairline reads as a
-     lightened edge rather than a shadow. */
-  --fc-a-4: rgba(255, 255, 255, 0.04);
-  --fc-a-6: rgba(255, 255, 255, 0.06);
-  --fc-a-8: rgba(255, 255, 255, 0.08);
-  --fc-a-12: rgba(255, 255, 255, 0.12);
-  --fc-a-16: rgba(255, 255, 255, 0.16);
-  --fc-a-24: rgba(255, 255, 255, 0.24);
-  --fc-a-40: rgba(255, 255, 255, 0.4);
-  --fc-a-56: rgba(255, 255, 255, 0.56);
-  --fc-a-72: rgba(255, 255, 255, 0.72);
-
-  /* --- Semantic. The heat button is the one place depth is allowed to be loud. ------------- */
-  --fc-shadow-heat:
-    inset 0 -6px 12px 0 rgba(255, 0, 0, 0.2), 0 0.6px 0.8px 0 rgba(255, 139, 0, 0.22),
-    0 1.3px 1.7px 0 rgba(255, 139, 0, 0.19), 0 2.5px 3.1px 0 rgba(255, 139, 0, 0.16),
-    0 4.4px 5.5px 0 rgba(255, 139, 0, 0.13), 0 8.3px 10.3px 0 rgba(255, 139, 0, 0.1),
-    0 2px 4px 0 rgba(250, 93, 25, 0.3);
-
-  /* --- Retuning the shared ramp onto the Firecrawl scale. Same variable names, new values: the
-         screens above this comment keep working and inherit the language. ------------------- */
-  --vs-bg: var(--fc-bg);
-  --vs-surface: var(--fc-surface);
-  --vs-surface-2: var(--fc-surface-raised);
-  --vs-surface-3: #262626;
-  --vs-line: #2a2a2a;
-  --vs-line-strong: #404040;
-
-  --vs-fg: var(--fc-fg);
-  --vs-fg-dim: #a3a3a3;
-  --vs-fg-faint: #737373;
-
-  /* One accent: heat. */
-  --vs-accent: var(--fc-heat);
-  --vs-accent-warm: var(--fc-heat-warm);
-  --vs-accent-ink: #ffffff;
-
-  --vs-signal: #42c366;
-  /* The 3D studio's measurement axes are data, not brand: three distinguishable hues. */
-  --vs-axis-x: #fa5d19;
-  --vs-axis-y: #42c366;
-  --vs-axis-z: #2a6dfb;
-
-  /* Lifecycle ramp (SRS §5.1) on the accent palette: escalates, waits, succeeds, fails. */
-  --vs-draft: #8f8f8f;
-  --vs-pending: #ecb730;
-  --vs-review: #9061ff;
-  --vs-approved: #42c366;
-  --vs-published: #7ce8b0;
-  --vs-rejected: #eb3424;
-  --vs-revision: var(--fc-heat);
-
-  /* Firecrawl's shape family: 8 for controls, 12 for cards, 16 for large surfaces. */
-  --vs-radius-sm: 8px;
-  --vs-radius: 12px;
-  --vs-radius-lg: 16px;
-
-  --vs-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px -14px rgba(0, 0, 0, 0.7);
-  --vs-shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.55), 0 32px 64px -28px rgba(0, 0, 0, 0.85);
-
-  /* The standard transition from DESIGN.md, verbatim. */
-  --vs-ease: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --vs-dur: 200ms;
-
-  --vs-gutter: clamp(16px, 4vw, 32px);
-  /* The storefront centres on a 1200px column; the console earns more width. */
-  --vs-max: 1200px;
-  --os-max: 1560px;
-}
-
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -1270,445 +1169,6 @@ input[type='checkbox'] {
   }
 }
 
-/* Learning workspace: warm paper for reading, charcoal navigation, dark 3D stages. */
-.workspace-theme {
-  --fc-bg: #f5f6f8;
-  --fc-bg-lighter: #eef0f3;
-  --fc-surface: #ffffff;
-  --fc-surface-raised: #fafbfc;
-  --fc-fg: #20252d;
-  --fc-heat: #b94719;
-  --fc-heat-warm: #963612;
-  --fc-heat-dim: #84300f;
-  --fc-heat-4: #fcf5f1;
-  --fc-heat-8: #fbede6;
-  --fc-heat-12: #f8e4da;
-  --fc-heat-16: #f5ddcf;
-  --fc-heat-20: #f0cebc;
-  --fc-heat-40: #dfaa8e;
-  --fc-a-4: rgba(27, 35, 46, 0.025);
-  --fc-a-6: rgba(27, 35, 46, 0.04);
-  --fc-a-8: rgba(27, 35, 46, 0.06);
-  --fc-a-12: rgba(27, 35, 46, 0.09);
-  --fc-a-16: rgba(27, 35, 46, 0.12);
-  --fc-a-24: rgba(27, 35, 46, 0.18);
-  --vs-bg: var(--fc-bg);
-  --vs-surface: var(--fc-surface);
-  --vs-surface-2: var(--fc-surface-raised);
-  --vs-surface-3: #e8ebef;
-  --vs-fg: var(--fc-fg);
-  --vs-fg-dim: #626b78;
-  --vs-fg-faint: #6c7581;
-  --vs-line: #e0e4e9;
-  --vs-line-strong: #ccd2da;
-  --vs-approved: #24774c;
-  --vs-published: #24774c;
-  --vs-pending: #8e610d;
-  --vs-review: #805130;
-  --vs-rejected: #bf3737;
-  --vs-draft: #6c7581;
-  --vs-shadow: 0 2px 6px rgba(33, 43, 54, 0.025), 0 8px 28px rgba(33, 43, 54, 0.035);
-  --vs-shadow-lg: 0 14px 48px rgba(33, 43, 54, 0.13);
-  --fc-shadow-heat: 0 2px 3px rgba(119, 53, 26, 0.09);
-  color-scheme: light;
-  min-height: 100dvh;
-  color: var(--fc-fg);
-  background: var(--fc-bg);
-  font-variant-numeric: tabular-nums;
-}
-.workspace-body {
-  margin-left: 232px;
-  min-width: 0;
-}
-.workspace-sidebar {
-  --fc-bg: #181e27;
-  --fc-bg-lighter: #202733;
-  --fc-surface: #222a36;
-  --fc-surface-raised: #2c3543;
-  --fc-fg: #f7f8fa;
-  --vs-fg-dim: #bbc3cf;
-  --vs-fg-faint: #8e9bab;
-  --vs-line: #303946;
-  --vs-line-strong: #445064;
-  --fc-heat: #f39b70;
-  --fc-a-6: rgba(255, 255, 255, 0.06);
-  --fc-a-12: rgba(255, 255, 255, 0.12);
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 60;
-  display: flex;
-  width: 232px;
-  flex-direction: column;
-  background: #181e27;
-  color: #f7f8fa;
-  color-scheme: dark;
-}
-.workspace-nav-link {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 10px 13px;
-  border-radius: 8px;
-  color: #aeb9c9;
-  font-size: 12.5px;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-.workspace-nav-link:hover {
-  background: #232d3b;
-  color: white;
-}
-.workspace-nav-link.is-active {
-  background: #303744;
-  color: #fff;
-  font-weight: 600;
-  box-shadow: inset 2px 0 #ed9b73;
-}
-.workspace-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  height: 76px;
-  align-items: center;
-  gap: 24px;
-  padding: 0 clamp(20px, 3vw, 44px);
-  border-bottom: 1px solid var(--vs-line);
-  background: var(--fc-surface);
-}
-.workspace-main {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: clamp(24px, 3vw, 44px);
-  min-height: calc(100dvh - 135px);
-}
-.workspace-main h1 {
-  letter-spacing: -0.045em;
-  font-size: clamp(26px, 2.6vw, 38px);
-  line-height: 1.18;
-  font-weight: 700;
-  text-wrap: balance;
-}
-.workspace-main h2 {
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-}
-.workspace-main p {
-  text-wrap: pretty;
-}
-.workspace-main .eyebrow {
-  font-family: var(--vs-font-sans);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--vs-fg-faint);
-}
-.workspace-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px clamp(20px, 3vw, 44px);
-  border-top: 1px solid var(--vs-line);
-  font-size: 10px;
-  color: var(--vs-fg-faint);
-}
-.workspace-menu-button,
-.workspace-mobile-close,
-.workspace-nav-overlay {
-  display: none;
-}
-.workspace-theme button,
-.workspace-theme a {
-  -webkit-tap-highlight-color: transparent;
-}
-.workspace-theme input:not([type='checkbox']):not([type='radio']):not([type='range']),
-.workspace-theme textarea,
-.workspace-theme select {
-  min-height: 42px;
-}
-.workspace-theme input[type='checkbox'],
-.workspace-theme input[type='radio'] {
-  accent-color: var(--fc-heat);
-}
-.workspace-theme .studio {
-  --fc-bg: #101317;
-  --fc-bg-lighter: #1b2027;
-  --fc-surface: #20252c;
-  --fc-surface-raised: #2b323b;
-  --fc-fg: #f5f6f8;
-  --vs-fg: #f5f6f8;
-  --vs-fg-dim: #bcc3cc;
-  --vs-fg-faint: #98a3b2;
-  --vs-line: #333b47;
-  --vs-line-strong: #495363;
-  --fc-heat: #f39b70;
-  color-scheme: dark;
-}
-.learning-welcome {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 30px;
-}
-.learning-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  min-height: 310px;
-  overflow: hidden;
-  border: 1px solid var(--vs-line);
-  border-radius: 18px;
-  background: white;
-}
-.learning-hero-copy {
-  padding: clamp(24px, 3vw, 42px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-}
-.learning-hero-copy h2 {
-  margin: 14px 0;
-  font-size: clamp(24px, 2.25vw, 34px);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-.learning-hero-copy p {
-  max-width: 47ch;
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--vs-fg-dim);
-}
-.learning-section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-.learning-section-head h2 {
-  font-weight: 700;
-  font-size: 18px;
-}
-.learning-section-head a {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fc-heat);
-}
-.learning-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin: 22px 0 34px;
-}
-.learning-stat {
-  padding: 19px 23px;
-  border: 1px solid var(--vs-line);
-  border-radius: 12px;
-  background: white;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.learning-stat strong {
-  display: block;
-  font-size: 25px;
-  letter-spacing: -0.04em;
-  line-height: 1.25;
-}
-.learning-stat span {
-  color: var(--vs-fg-dim);
-  font-size: 11px;
-}
-.learning-stat-icon {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--fc-bg-lighter);
-  color: #667685;
-}
-.learning-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(230px, 1fr);
-  gap: 26px;
-}
-.learning-list {
-  border: 1px solid var(--vs-line);
-  border-radius: 14px;
-  background: white;
-  overflow: hidden;
-}
-.learning-list-row {
-  display: flex;
-  gap: 16px;
-  padding: 20px 22px;
-  align-items: center;
-}
-.learning-list-row + .learning-list-row {
-  border-top: 1px solid var(--vs-line);
-}
-.learning-list-row:hover {
-  background: var(--fc-surface-raised);
-}
-.learning-list-row h3 {
-  font-weight: 600;
-  font-size: 13px;
-}
-.learning-list-row p {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--vs-fg-dim);
-}
-.learning-section-empty {
-  padding: 28px;
-  color: var(--vs-fg-dim);
-  font-size: 13px;
-  line-height: 1.8;
-  border: 1px dashed var(--vs-line-strong);
-  border-radius: 14px;
-}
-.workspace-theme .experience-intro {
-  background: var(--fc-surface);
-  border: 1px solid var(--vs-line);
-  border-radius: 16px;
-  padding: 28px;
-}
-.workspace-theme .experience-catalog {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
-.workspace-theme .experience-catalog article {
-  background: var(--fc-surface);
-  border: 1px solid var(--vs-line);
-  border-radius: 14px;
-  overflow: hidden;
-}
-.workspace-theme .experience-cover {
-  height: 200px;
-  background: #20252c;
-}
-@media (max-width: 1150px) {
-  .workspace-topbar {
-    gap: 12px;
-  }
-  .learning-columns {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 900px) {
-  .workspace-body {
-    margin-left: 0;
-  }
-  .workspace-sidebar {
-    transform: translateX(-100%);
-    transition: transform 200ms;
-  }
-  .workspace-sidebar.is-open {
-    transform: translateX(0);
-  }
-  .workspace-nav-overlay {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    background: rgba(17, 24, 35, 0.5);
-    backdrop-filter: blur(2px);
-  }
-  .workspace-menu-button,
-  .workspace-mobile-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 36px;
-    flex-shrink: 0;
-  }
-  .workspace-topbar {
-    height: 66px;
-  }
-  .learning-hero {
-    grid-template-columns: 1fr 1fr;
-  }
-  .learning-hero-copy {
-    padding: 24px;
-  }
-}
-@media (max-width: 600px) {
-  .workspace-main {
-    padding: 24px 16px;
-  }
-  .workspace-topbar {
-    padding: 0 14px;
-    gap: 10px;
-  }
-  .workspace-topbar .ml-auto {
-    margin-left: auto;
-  }
-  .learning-welcome {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .learning-hero {
-    grid-template-columns: 1fr;
-  }
-  .learning-hero-copy {
-    padding: 26px;
-  }
-  .learning-stats {
-    gap: 8px;
-  }
-  .learning-stat {
-    padding: 15px 12px;
-  }
-  .learning-stat-icon {
-    display: none;
-  }
-  .learning-stat strong {
-    font-size: 23px;
-  }
-  .learning-stat span {
-    font-size: 10px;
-  }
-  .learning-list-row {
-    padding: 17px 16px;
-  }
-  .workspace-footer span:last-child {
-    display: none;
-  }
-  .workspace-theme .experience-catalog {
-    grid-template-columns: 1fr;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .workspace-theme * {
-    scroll-behavior: auto;
-    transition: none !important;
-    animation: none !important;
-  }
-}
-.learning-hero > div:last-child {
-  border: 0;
-  border-radius: 0;
-  background: #13161c;
-}
-.learning-hero > div:last-child > div {
-  height: 100% !important;
-  min-height: 310px !important;
-}
-@media (max-width: 600px) {
-  .learning-hero > div:last-child > div {
-    height: 260px !important;
-    min-height: 260px !important;
-  }
-}
-
 /*
  * Asset inspection chrome.
  *
@@ -1717,7 +1177,7 @@ input[type='checkbox'] {
  * Turntable onto the canvas. Each group is now its own full-width row, and the
  * canvas starts below the toolbar.
  */
-.studio {
+.model-viewer {
   display: grid;
   grid-template-areas:
     'toolbar'
@@ -1731,7 +1191,7 @@ input[type='checkbox'] {
   min-height: 0;
   overflow: hidden;
 }
-.studio-top {
+.model-viewer-top {
   grid-area: toolbar;
   position: relative;
   top: auto;
@@ -1746,20 +1206,20 @@ input[type='checkbox'] {
   padding: 8px;
   pointer-events: auto;
 }
-.studio-transport {
+.model-viewer-transport {
   grid-area: transport;
 }
-.studio-viewport,
-.studio-loading {
+.model-viewer-viewport,
+.model-viewer-loading {
   grid-area: viewport;
 }
-.studio-hint {
+.model-viewer-hint {
   grid-area: hint;
 }
-.studio-bottom {
+.model-viewer-bottom {
   grid-area: status;
 }
-.studio-dock {
+.model-viewer-dock {
   grid-area: viewport;
   justify-self: end;
   z-index: 3;
@@ -1767,29 +1227,29 @@ input[type='checkbox'] {
   max-height: 100%;
   overflow: auto;
 }
-.studio-top > *,
-.studio-group,
-.studio-top .studio-spacer {
+.model-viewer-top > *,
+.model-viewer-group,
+.model-viewer-top .model-viewer-spacer {
   margin-left: 0;
   width: 100%;
   max-width: 100%;
 }
-.studio-group {
+.model-viewer-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
 }
-.studio-viewport {
+.model-viewer-viewport {
   position: relative;
   inset: auto;
   min-width: 0;
   min-height: 0;
   height: auto;
 }
-.studio-hint,
-.studio-bottom,
-.studio-transport {
+.model-viewer-hint,
+.model-viewer-bottom,
+.model-viewer-transport {
   position: relative;
   inset: auto;
 }

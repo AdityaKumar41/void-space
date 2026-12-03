@@ -9,6 +9,7 @@
  * Usage: node scripts/prisma-migrate.mjs migrate deploy
  */
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,33 @@ if (!migrateUrl) {
 const localBin = resolve(here, '../node_modules/.bin/prisma');
 const command = existsSync(localBin) ? localBin : 'prisma';
 
+// Some migrations grant privileges to runtime roles. Managed PostgreSQL starts
+// without the local Docker init script, so install the same NOLOGIN identities
+// first. Passwords and table permissions are still applied by rls:apply later.
+if (args[0] === 'migrate' && ['deploy', 'dev', 'reset'].includes(args[1])) {
+  const require = createRequire(import.meta.url);
+  const { PrismaClient } = require(resolve(here, '../generated/client/index.js'));
+  const client = new PrismaClient({ datasources: { db: { url: migrateUrl } } });
+  try {
+    const bootstrap = readFileSync(
+      resolve(here, '../../../docker/postgres/initdb/01-roles.sql'),
+      'utf8',
+    );
+    const grantOffset = bootstrap.indexOf('GRANT USAGE');
+    await client.$executeRawUnsafe(bootstrap.slice(0, grantOffset));
+    await client.$executeRawUnsafe(bootstrap.slice(grantOffset));
+    console.log('[db] runtime role identities ready; passwords/grants follow in rls:apply');
+  } catch {
+    console.error(
+      '[db] cannot prepare runtime roles; migration owner needs role-management privileges',
+    );
+    process.exitCode = 1;
+  } finally {
+    await client.$disconnect();
+  }
+  if (process.exitCode) process.exit(process.exitCode);
+}
+
 const result = spawnSync(command, args, {
   stdio: 'inherit',
   env: { ...process.env, DATABASE_URL: migrateUrl },
@@ -65,4 +93,3 @@ if (result.error) {
 }
 
 process.exit(result.status ?? 1);
-

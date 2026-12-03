@@ -237,7 +237,13 @@ export async function removeWalletOnlyTestUsers(tenantId: string): Promise<numbe
  *
  * Tenants carry no test marker, so cleanup matches these prefixes rather than hard-coding ids.
  */
-const TEST_TENANT_NAME_PREFIXES = ['Test ', 'SSO Workspace ', 'No Cookie Inc', 'Wrong Token Inc'];
+const TEST_TENANT_NAME_PREFIXES = [
+  'Test ',
+  "SSO Owner's learning",
+  'SSO Workspace ',
+  'No Cookie Inc',
+  'Wrong Token Inc',
+];
 
 /**
  * Removes workspaces created by the acceptance suite, with everything that cascades from them.

@@ -10,7 +10,7 @@
  * `state` is verified against a SameSite=Lax, httpOnly cookie before the code is
  * exchanged, so a cross-site login-CSRF cannot complete the flow.
  */
-import { registerSchema, type AuthResponse, type SessionUser } from '@void-space/types';
+import { type AuthResponse, type SessionUser } from '@void-space/types';
 import { z } from 'zod';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
@@ -118,7 +118,12 @@ export async function googleRoutes(
       // Login-CSRF attempt, or a stale/replayed callback.
       return loginError(reply, 'OAuth state mismatch', 'GOOGLE_STATE_MISMATCH');
     }
-    reply.clearCookie(OAUTH_STATE_COOKIE, { path: '/api/v1/auth', secure, httpOnly: true, sameSite: 'lax' });
+    reply.clearCookie(OAUTH_STATE_COOKIE, {
+      path: '/api/v1/auth',
+      secure,
+      httpOnly: true,
+      sameSite: 'lax',
+    });
 
     let result: AuthenticatedResult | OnboardingIdentity;
     try {
@@ -132,7 +137,12 @@ export async function googleRoutes(
 
     const origin = webOrigin(env.GOOGLE_REDIRECT_URI!);
     const next = safeOAuthNext(request.cookies[OAUTH_NEXT_COOKIE]);
-    reply.clearCookie(OAUTH_NEXT_COOKIE, { path: '/api/v1/auth', secure, httpOnly: true, sameSite: 'lax' });
+    reply.clearCookie(OAUTH_NEXT_COOKIE, {
+      path: '/api/v1/auth',
+      secure,
+      httpOnly: true,
+      sameSite: 'lax',
+    });
 
     // No membership yet → FR-2.2's "prompt for tenant selection/creation".
     if ('googleId' in result) {
@@ -161,10 +171,7 @@ export async function googleRoutes(
     }
 
     // The same shape as self-service signup minus the password (FR-1.1 via SSO).
-    const input = parseBody(
-      registerSchema.omit({ email: true, password: true, fullName: true }),
-      request.body,
-    );
+    const input = parseBody(googleOnboardingSchema, request.body);
 
     const result = await google.completeOnboarding(identity, input, requestContext(request));
     return reply.status(201).send(completeAuth(reply, result));
@@ -182,13 +189,8 @@ export async function googleRoutes(
 }
 
 export const googleOnboardingSchema = z.object({
-  organizationName: z.string().min(2).max(120),
-  organizationSlug: z
-    .string()
-    .min(2)
-    .max(60)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .optional(),
+  persona: z.enum(['teacher', 'learner']),
+  ageBand: z.enum(['13-17', '18+']),
 });
 
 export type { OnboardingIdentity };

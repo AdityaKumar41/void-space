@@ -10,30 +10,34 @@
  * type rules in `DESIGN.md`), JetBrains Mono for the identifiers and figures this product is made of,
  * so columns of hashes, CIDs and triangle counts line up.
  *
- * There is no theme toggle. The system is dark-only by design: heat orange against a near-neutral
- * ground is the brand, and a light mode would be a second design to maintain rather than an
- * accessibility win — contrast is held to WCAG AA in the one theme that exists.
+ * Learning, marketplace and asset tools share the light agent workspace theme.
+ * Model stages keep their own rendering controls and materials.
  */
 import type { Metadata, Viewport } from 'next';
 
 import { Providers } from './providers';
 import './globals.css';
+import './agent-workspace.css';
+import './lesson-playground.css';
+import './institution.css';
+import './learning-experience.css';
 
 export const metadata: Metadata = {
-  title: 'VOID·SPACE — Spatial learning workspace',
+  title: 'Void Space — your personal learning agent',
   description:
-    'Explore reviewed 3D content, practise interactive procedures, learn with your team and retain evidence of completed work.',
+    'Create interactive lessons with your personal learning agent. Explore models, practise, and study at your own pace.',
   openGraph: {
-    title: 'VOID·SPACE — Spatial learning workspace',
-    description: 'Reviewed 3D content, guided learning, interactive practice and shared spaces.',
+    title: 'Void Space — your personal learning agent',
+    description:
+      'Personal learning agents, interactive lessons and private model libraries for teachers and learners.',
     type: 'website',
   },
 };
 
 export const viewport: Viewport = {
   // The page ground, so a mobile browser's chrome matches the page rather than framing it.
-  themeColor: '#0a0a0a',
-  colorScheme: 'dark',
+  themeColor: '#ffffff',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

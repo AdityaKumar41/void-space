@@ -8,3 +8,4 @@ export * from './queues';
 export * from './dto';
 export * from './contracts';
 export * from './sketchfab';
+export * from './lesson-license';

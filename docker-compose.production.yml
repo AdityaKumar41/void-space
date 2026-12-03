@@ -1,0 +1,110 @@
+# Run with: docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+# TLS terminates at the host proxy. Credentials are scoped to each service.
+name: void-space-production
+x-runtime-environment: &runtime-environment
+  NODE_ENV: production
+  DATABASE_URL: ${DATABASE_URL:?Supply DATABASE_URL}
+  PLATFORM_DATABASE_URL: ${PLATFORM_DATABASE_URL:?Supply PLATFORM_DATABASE_URL}
+  REDIS_URL: ${REDIS_URL:?Supply REDIS_URL}
+  PUBLIC_WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:?Supply PUBLIC_WEB_ORIGIN}
+  S3_BUCKET: ${S3_BUCKET:?Supply S3_BUCKET}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+  STAGING_DIR: /var/lib/void-space/uploads/staging
+  LEARNING_AGENT_ENGINE: ${LEARNING_AGENT_ENGINE:-bullmq}
+  INNGEST_BASE_URL: ${INNGEST_BASE_URL:-}
+  INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY:-}
+  INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY:-}
+  AI_IMAGE_ENABLED: ${AI_IMAGE_ENABLED:-false}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_TEXT_BASE_URL: ${AI_TEXT_BASE_URL:-}
+  AI_TEXT_MODEL: ${AI_TEXT_MODEL:-}
+  AI_TEXT_API_KEY: ${AI_TEXT_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+  CHAIN_RPC_URL: ${CHAIN_RPC_URL:-}
+  CHAIN_ID: ${CHAIN_ID:-43113}
+  CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+x-runtime: &runtime
+  volumes:
+    - uploads:/var/lib/void-space/uploads
+  restart: unless-stopped
+services:
+  migrate:
+    image: void-space-api:${RELEASE_TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Supply DATABASE_URL}
+      PLATFORM_DATABASE_URL: ${PLATFORM_DATABASE_URL:?Supply PLATFORM_DATABASE_URL}
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:?Supply MIGRATE_DATABASE_URL}
+    command:
+      [
+        'sh',
+        '-c',
+        'pnpm --filter @void-space/db migrate:deploy && pnpm --filter @void-space/db rls:apply',
+      ]
+    restart: 'no'
+    healthcheck:
+      disable: true
+  api:
+    <<: *runtime
+    image: void-space-api:${RELEASE_TAG:-local}
+    environment:
+      <<: *runtime-environment
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Supply JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Supply JWT_REFRESH_SECRET}
+      COOKIE_SECURE: 'true'
+      CORS_ORIGINS: ${CORS_ORIGINS:?Supply CORS_ORIGINS}
+      SIWE_ENABLED: ${SIWE_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-}
+      SKETCHFAB_CLIENT_ID: ${SKETCHFAB_CLIENT_ID:-}
+      SKETCHFAB_CLIENT_SECRET: ${SKETCHFAB_CLIENT_SECRET:-}
+      SKETCHFAB_REDIRECT_URI: ${SKETCHFAB_REDIRECT_URI:-}
+      SKETCHFAB_WEB_ORIGIN: ${SKETCHFAB_WEB_ORIGIN:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    <<: *runtime
+    image: void-space-worker:${RELEASE_TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    environment:
+      <<: *runtime-environment
+      PLATFORM_SIGNER_SEED: ${PLATFORM_SIGNER_SEED:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-5-20250929}
+      LEARNING_HARNESS_HOST: ${LEARNING_HARNESS_HOST:-0.0.0.0}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # For Inngest route signed requests privately to worker:4030/api/inngest.
+  web:
+    image: void-space-web:${RELEASE_TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4000
+      NEXT_PUBLIC_API_BASE_URL: /api/v1
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:${WEB_PORT:-3000}:3000'
+    restart: unless-stopped
+volumes:
+  uploads:
