@@ -31,9 +31,6 @@ export interface EnqueuedJob {
   readonly error?: string;
 }
 
-let connection: Redis | undefined;
-const queues = new Map<QueueName, Queue>();
-
 /** The BullMQ job options for a queue, from the shared §3.10 policy. */
 export function jobOptionsFor(queue: QueueName): JobsOptions {
   const policy = QUEUE_POLICIES[queue];
@@ -45,20 +42,6 @@ export function jobOptionsFor(queue: QueueName): JobsOptions {
   };
 }
 
-/** Lazily connects; repeated calls reuse one connection per process. */
-function connect(redisUrl: string): Redis {
-  connection ??= new IORedis(redisUrl, {
-    // BullMQ requires the connection to tolerate long blocking commands.
-    maxRetriesPerRequest: null,
-    lazyConnect: false,
-    enableOfflineQueue: true,
-  });
-  connection.on('error', () => {
-    // Swallowed on purpose: the producer degrades, the request does not fail.
-  });
-  return connection;
-}
-
 export interface JobProducerOptions {
   readonly redisUrl: string;
   /** Injected for tests; defaults to the real Postgres writer. */
@@ -67,6 +50,9 @@ export interface JobProducerOptions {
 
 export class JobProducer {
   private readonly redisUrl: string;
+  private connection?: Redis;
+  private connecting?: Promise<void>;
+  private readonly queues = new Map<QueueName, Queue>();
   private readonly onEnqueued?: (job: EnqueuedJob) => Promise<void>;
 
   constructor(options: JobProducerOptions) {
@@ -74,15 +60,43 @@ export class JobProducer {
     this.onEnqueued = options.onEnqueued;
   }
 
-  private queueFor(name: QueueName): Queue {
-    const existing = queues.get(name);
+  private async queueFor(name: QueueName): Promise<Queue> {
+    if (!this.connection || this.connection.status === 'end') {
+      // HTTP producers must fail within a request budget. Workers keep their
+      // independent blocking connections and retry policy.
+      for (const queue of this.queues.values()) void queue.close().catch(() => {});
+      this.queues.clear();
+      const connection = new IORedis(this.redisUrl, {
+        lazyConnect: true,
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        autoResendUnfulfilledCommands: false,
+        connectTimeout: 1500,
+        commandTimeout: 2500,
+        retryStrategy: () => null,
+      });
+      connection.on('error', () => {});
+      this.connection = connection;
+      this.connecting = (async () => {
+        // connectTimeout covers TCP establishment, not a peer that accepts TCP
+        // and then never completes Redis's ready check.
+        const timeout = setTimeout(() => connection.disconnect(), 1500);
+        try {
+          await connection.connect();
+        } finally {
+          clearTimeout(timeout);
+        }
+      })();
+    }
+    await this.connecting;
+    const existing = this.queues.get(name);
     if (existing) return existing;
-
     const created = new Queue(name, {
-      connection: connect(this.redisUrl),
+      connection: this.connection,
       defaultJobOptions: jobOptionsFor(name),
     });
-    queues.set(name, created);
+    created.on('error', () => {});
+    this.queues.set(name, created);
     return created;
   }
 
@@ -92,7 +106,7 @@ export class JobProducer {
    */
   async enqueue(record: JobRecord): Promise<EnqueuedJob> {
     try {
-      await this.queueFor(record.queue).add(record.queue, record.payload, {
+      await (await this.queueFor(record.queue)).add(record.queue, record.payload, {
         jobId: record.id,
         attempts: record.maxAttempts,
       });
@@ -114,7 +128,7 @@ export class JobProducer {
     const result: Partial<Record<QueueName, number>> = {};
     for (const name of Object.keys(QUEUE_POLICIES) as QueueName[]) {
       try {
-        result[name] = await this.queueFor(name).count();
+        result[name] = await (await this.queueFor(name)).count();
       } catch {
         result[name] = 0;
       }
@@ -123,9 +137,10 @@ export class JobProducer {
   }
 
   async close(): Promise<void> {
-    await Promise.all([...queues.values()].map((queue) => queue.close()));
-    queues.clear();
-    await connection?.quit();
-    connection = undefined;
+    await Promise.all([...this.queues.values()].map((queue) => queue.close()));
+    this.queues.clear();
+    this.connection?.disconnect();
+    this.connection = undefined;
+    this.connecting = undefined;
   }
 }
