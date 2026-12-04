@@ -1089,7 +1089,7 @@
 }
 .annotation-editor .library-viewport {
   min-height: 0;
-  grid-template-rows: minmax(240px, 1fr) auto auto auto;
+  grid-template-rows: minmax(400px, 1fr) auto auto auto;
   gap: 8px;
 }
 .annotation-editor .library-viewport > :first-child {
@@ -1190,9 +1190,9 @@
     flex-direction: column;
   }
   .annotation-editor .library-viewport {
-    height: 48dvh;
-    min-height: 330px;
-    grid-template-rows: minmax(200px, 1fr) auto auto auto;
+    height: auto;
+    min-height: 0;
+    grid-template-rows: minmax(430px, 60dvh) auto auto auto;
   }
   .annotation-editor .library-inspector {
     height: auto;
@@ -1525,10 +1525,10 @@
   }
 }
 .annotation-scene-toolbar {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  grid-area: toolbar;
+  position: relative;
+  min-width: 0;
+  margin: 10px 10px 0;
   z-index: 21;
   display: flex;
   flex-wrap: wrap;
@@ -1587,6 +1587,7 @@
 }
 @media (max-width: 760px) {
   .annotation-scene-toolbar {
+    margin: 6px 6px 0;
     gap: 2px;
     padding: 4px;
   }
