@@ -1,5 +1,6 @@
 import { resolve, relative, isAbsolute, dirname } from 'node:path';
-import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm, stat, link } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { S3ObjectStore, s3Configuration, objectKey, checksum } from '@void-space/storage';
 import { REPO_ROOT } from './env';
 export const learningStorageRoot = (stagingDir: string) =>
@@ -80,13 +81,18 @@ export async function writeLearningFile(
   const config = configuration();
   if (!config) {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+    const temporary = `${path}.${randomUUID()}.tmp`;
     try {
-      await writeFile(path, data, { mode: 0o600, flag: 'wx' });
+      await writeFile(temporary, data, { mode: 0o600, flag: 'wx' });
+      // Publish only a complete file, without replacing an existing immutable key.
+      await link(temporary, path);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
       const bytes = await readFile(path);
       if (checksum(bytes) !== checksum(typeof data === 'string' ? Buffer.from(data) : data))
         throw new Error('Immutable private file already exists with different content');
+    } finally {
+      await rm(temporary, { force: true });
     }
     return path;
   }
@@ -100,6 +106,28 @@ export async function writeLearningFile(
   );
   return `s3://${config.bucket}/${key}`;
 }
+/** Recover an already committed file after a job loses its database acknowledgement.
+ * The caller must authorize the immutable job input before looking up its output.
+ */
+export async function findLearningFile(path: string, stagingDir: string) {
+  const root = legacyRoot(path, stagingDir);
+  if (!root) throw new Error('Private file path is outside the learning store');
+  const config = configuration();
+  try {
+    if (!config) return { path, size: (await stat(path)).size };
+    const key = objectKey(`learning/${relative(root, path).split('\\').join('/')}`);
+    if (!/^learning\/[a-f0-9-]{36}\//i.test(key))
+      throw new Error('Private object must belong to a workspace');
+    const file = await new S3ObjectStore(config).head(key);
+    return { path: `s3://${config.bucket}/${key}`, size: file.sizeBytes };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' ||
+      (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+      return null;
+    throw error;
+  }
+}
+
 export async function deleteLearningFile(
   path: string,
   stagingDir = process.env.STAGING_DIR ?? '.staging',
