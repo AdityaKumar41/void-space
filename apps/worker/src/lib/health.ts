@@ -1,7 +1,10 @@
 import { createServer } from 'node:http';
 
 /** Container-local readiness, including dependency and queue-consumer state. */
-export function startWorkerHealth(check: () => Promise<void>, port = 4031) {
+export function startWorkerHealth(
+  check: () => Promise<void>,
+  port = Number(process.env.WORKER_HEALTH_PORT || 4031),
+) {
   const server = createServer(async (request, response) => {
     if (request.url !== '/health') {
       response.writeHead(404).end();
