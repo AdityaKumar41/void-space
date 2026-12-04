@@ -367,10 +367,25 @@ export function LearningLibrary({
                         credentials: 'include',
                         body: form,
                       });
-                      const value = await response.json();
-                      if (!response.ok) throw new Error(value.message ?? 'Upload failed');
+                      const raw = await response.text();
+                      let value: { model?: Model; message?: string } = {};
+                      try {
+                        value = JSON.parse(raw) as typeof value;
+                      } catch {
+                        if (response.ok) throw new Error('Upload returned an invalid response.');
+                        throw new Error(`Upload failed (${response.status}). ${raw.slice(0, 180) || 'Please try again.'}`);
+                      }
+                      if (!response.ok)
+                        throw new Error(
+                          response.status === 413
+                            ? 'Model exceeds 50 MB. Choose a smaller self-contained GLB.'
+                            : (value.message ?? `Upload failed (${response.status}).`),
+                        );
+                      if (!value.model) throw new Error('Upload finished without a model record.');
+                      // Keep the library ready for another upload. Navigation during
+                      // this pending operation can leave the file input disabled.
                       await q.refetch();
-                      openModel(value.model.id);
+                      setMessage(`${value.model.title} added to your library.`);
                     });
                   }}
                 />
