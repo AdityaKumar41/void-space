@@ -1,5 +1,5 @@
 import { modelAllowsAi } from '@void-space/types';
-import { readLearningFile, writeLearningFile } from '@void-space/db';
+import { readLearningFile, writeLearningFile, findLearningFile } from '@void-space/db';
 import { retrieveLearningSources } from './sources/retrieval';
 import { learningToolProgress, learningToolUsage } from './progress';
 import {
@@ -591,6 +591,12 @@ export async function exportLessonPlanTask(
     }
     return r;
   });
+  const dir = join(learningStorageRoot(stagingDir), tenantId, 'exports');
+  const destination = join(dir, `${taskId}.${data.format}`);
+  // PDF/PPTX encoders include timestamps. Re-rendering after a successful write
+  // produces different bytes and would collide with the immutable object key.
+  const existing = await findLearningFile(destination, stagingDir);
+  if (existing) return { ...existing, format: data.format };
   const def = lessonPlanSchema.parse(release.definition);
   const images: Record<string, Buffer> = {};
   for (const s of def.sections)
@@ -623,15 +629,23 @@ export async function exportLessonPlanTask(
     release.sourceExcerpts as { title: string; page: number; text: string }[],
     images,
   );
-  const dir = join(learningStorageRoot(stagingDir), tenantId, 'exports');
   await mkdir(dir, { recursive: true, mode: 0o700 });
-  const path = await writeLearningFile(
-    join(dir, `${taskId}.${data.format}`),
+  let path: string;
+  try {
+    path = await writeLearningFile(
+    destination,
     buffer,
     stagingDir,
     data.format === 'pdf'
       ? 'application/pdf'
       : 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  );
+    );
+  } catch (error) {
+    // Another delivery can win the conditional write while this one renders.
+    // Only accept a complete output at this exact authorized job's key.
+    const winner = await findLearningFile(destination, stagingDir);
+    if (winner) return { ...winner, format: data.format };
+    throw error;
+  }
   return { path, format: data.format, size: buffer.length };
 }
