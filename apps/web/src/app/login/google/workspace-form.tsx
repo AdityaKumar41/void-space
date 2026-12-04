@@ -1,18 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { ErrorNote } from '../../../components/ui/feedback';
 import { ApiRequestError, apiFetch } from '../../../lib/api';
-import { rememberMemberships, type Membership } from '../../../lib/session';
-
-interface CompleteResponse {
-  readonly user?: { readonly tenants: readonly Membership[] };
-}
 
 export function GoogleWorkspaceForm({ next }: { next: string }) {
-  const router = useRouter();
   const [persona, setPersona] = useState('learner');
   const [ageBand, setAgeBand] = useState('');
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
@@ -23,12 +16,12 @@ export function GoogleWorkspaceForm({ next }: { next: string }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await apiFetch<CompleteResponse>('/auth/google/complete', {
+      await apiFetch('/auth/google/complete', {
         method: 'POST',
         body: { persona, ageBand },
       });
-      if (result.user?.tenants) rememberMemberships(result.user.tenants);
-      router.replace(next);
+      await apiFetch('/auth/me', { skipRefresh: true });
+      window.location.replace(next);
     } catch (caught) {
       const apiError = caught as ApiRequestError;
       setError({

@@ -19,12 +19,9 @@ import { useClientReady } from '../../lib/use-client-ready';
  * Local demo accounts are opt-in and hidden in production; new accounts start with an empty form.
  */
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { ApiRequestError, apiFetch, refreshSession } from '../../lib/api';
-import { rememberMemberships, type Membership } from '../../lib/session';
 import { signInWithEthereum } from '../../lib/siwe';
 import { Wordmark } from '../../components/market-shell';
 import { Avatar } from '../../components/ui/avatar';
@@ -32,9 +29,14 @@ import { Avatar } from '../../components/ui/avatar';
 import { ErrorNote } from '../../components/ui/feedback';
 
 interface LoginResponse {
-  readonly user?: { readonly tenants: readonly Membership[] };
   readonly requiresTenantSelection?: boolean;
-  readonly tenants?: readonly Membership[];
+  readonly tenants?: readonly TenantChoice[];
+}
+
+interface TenantChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
 }
 
 const DEMO_ACCOUNTS = [
@@ -74,12 +76,10 @@ export function LoginForm({
   showDemo?: boolean;
   resume?: boolean;
 }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const ready = useClientReady();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [tenants, setTenants] = useState<readonly Membership[] | null>(null);
+  const [tenants, setTenants] = useState<readonly TenantChoice[] | null>(null);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(resume);
@@ -110,15 +110,11 @@ export function LoginForm({
       setTenants(result.tenants ?? []);
       return;
     }
-    if (result.user?.tenants) rememberMemberships(result.user.tenants);
-    await queryClient.cancelQueries({ queryKey: ['session'] });
-    await queryClient.fetchQuery({
-      queryKey: ['session'],
-      queryFn: () => apiFetch('/auth/me'),
-      staleTime: 0,
-    });
-    router.replace(next);
-    router.refresh();
+    // Verify the browser received the cookie, then mount the authenticated route
+    // from a fresh document. Updating the anonymous tree's shared session query
+    // while replacing and refreshing the route can race its render during sign-in.
+    await apiFetch('/auth/me', { skipRefresh: true });
+    window.location.replace(next);
   }
 
   async function submit(tenantId?: string) {
@@ -193,8 +189,8 @@ export function LoginForm({
             {tenants ? (
               /*
                 FR-1.4 — someone who belongs to more than one workspace picks here rather than after
-                landing in the wrong one. The roles are shown next to each, because which workspace you
-                want is often decided by what you can do in it.
+                landing in the wrong one. Login's workspace choices carry the name and slug;
+                roles are available after authentication through /auth/me.
               */
               <div className="space-y-4">
                 <div>
@@ -221,7 +217,7 @@ export function LoginForm({
                           {tenant.name}
                         </b>
                         <span className="block truncate font-mono text-[11px] text-ink-faint">
-                          {tenant.roles.join(' / ')}
+                          {tenant.slug}
                         </span>
                       </span>
                     </button>

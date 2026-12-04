@@ -2,7 +2,6 @@
  * Browser SIWE helper (EIP-4361). Uses window.ethereum when present — no wallet-adapter bundle.
  */
 import { apiFetch } from './api';
-import type { Membership } from './session-types';
 
 interface EthereumProvider {
   request(args: { method: string; params?: unknown[] | object }): Promise<unknown>;
@@ -15,9 +14,8 @@ function getEthereum(): EthereumProvider | null {
 }
 
 export interface SiweLoginResult {
-  readonly user?: { readonly tenants: readonly Membership[] };
   readonly requiresTenantSelection?: boolean;
-  readonly tenants?: readonly Membership[];
+  readonly tenants?: readonly { id: string; name: string; slug: string }[];
 }
 
 export async function signInWithEthereum(): Promise<SiweLoginResult> {
