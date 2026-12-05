@@ -111,5 +111,14 @@ export {
 
 export type { PrismaClient } from '../generated/client';
 
-export { learningStorageRoot, isLearningStoragePath, readLearningFile, writeLearningFile, deleteLearningFile, streamLearningFile } from './learning-storage';
+export {
+  learningStorageRoot,
+  isLearningStoragePath,
+  readLearningFile,
+  writeLearningFile,
+  deleteLearningFile,
+  streamLearningFile,
+} from './learning-storage';
 export { syncLessonListing } from './lesson-listing';
+
+export * from './harness';

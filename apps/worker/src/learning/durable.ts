@@ -10,6 +10,7 @@ const runInput = z.object({
   tenantId: z.string().uuid(),
   taskId: z.string().uuid(),
   ownerId: z.string().uuid(),
+  dispatchId: z.string().uuid().optional(),
 });
 export const learningInngest = new Inngest({ id: 'void-space-learning' });
 /** Keep the recorded cause and make terminal progress match the terminal task state. */
@@ -19,7 +20,8 @@ export async function finalizeLearningFailure(data: z.infer<typeof runInput>) {
     const task = await db.learningTask.findFirst({
       where: { id: data.taskId, ownerId: data.ownerId },
     });
-    if (!task || ['cancelled', 'completed'].includes(task.status)) return;
+    if (!task || ['cancelled', 'completed', 'awaiting_approval', 'expired'].includes(task.status))
+      return;
     const message =
       task.error &&
       task.error !== 'No configured text provider returned a valid response' &&
@@ -38,7 +40,7 @@ export async function finalizeLearningFailure(data: z.infer<typeof runInput>) {
       },
     });
     await db.job.updateMany({
-      where: { id: task.id },
+      where: { id: data.dispatchId ?? task.id },
       data: { status: 'failed', error: message, finishedAt: new Date() },
     });
   });
@@ -70,12 +72,16 @@ export function startLearningDurableRuntime(textAi: TextAiConfig, stagingDir: st
           (await step.run(id, execute)) as Awaited<ReturnType<typeof execute>>,
       });
       const result = await processor({
-        id: data.taskId,
+        id: data.dispatchId ?? data.taskId,
         data,
         opts: { attempts: 3 },
         attemptsMade: attempt,
       } as unknown as Job<{ tenantId: string; taskId: string }>);
-      return { taskId: data.taskId, completed: !!result };
+      return {
+        taskId: data.taskId,
+        segmentCompleted: true,
+        paused: !!(result && typeof result === 'object' && 'paused' in result && result.paused),
+      };
     },
   );
   const handler = serve({ client: learningInngest, functions: [run] });
@@ -102,8 +108,13 @@ export async function dispatchLearningRun(data: {
   tenantId: string;
   taskId: string;
   ownerId: string;
+  dispatchId?: string;
 }) {
-  await learningInngest.send({ id: data.taskId, name: 'void/learning.requested', data });
+  await learningInngest.send({
+    id: data.dispatchId ?? data.taskId,
+    name: 'void/learning.requested',
+    data,
+  });
   await withTenant(data.tenantId, (db) =>
     db.learningAgentRun.updateMany({
       where: { id: data.taskId, ownerId: data.ownerId, dispatchedAt: null },

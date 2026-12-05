@@ -1,3 +1,4 @@
+import type { JobProducer } from '../../lib/jobs';
 import { savePrivateLibraryModel } from '../learning-agent/library';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import { sketchfabModelId, type SketchfabModel } from '@void-space/types';
@@ -7,7 +8,7 @@ import type { ApiEnv } from '../../env';
 import { ForbiddenError, ValidationError, ConflictError } from '../../lib/errors';
 import { parseBody } from '../../lib/http';
 import { sketchfabArchiveToGlb } from './sketchfab-archive';
-import { answerLessonQuestion } from '../learning/mentor';
+import { governedMentorQuestion } from '../learning/mentor';
 
 const PATH = '/api/v1/tools/sketchfab';
 const SESSION = 'void_sketchfab';
@@ -90,7 +91,11 @@ export function sketchfabModel(raw: unknown): SketchfabModel {
 
 export async function sketchfabRoutes(
   app: FastifyInstance,
-  { env, fetchImpl = fetch }: { env: ApiEnv; fetchImpl?: typeof fetch },
+  {
+    env,
+    producer,
+    fetchImpl = fetch,
+  }: { env: ApiEnv; producer: JobProducer; fetchImpl?: typeof fetch },
 ) {
   const credentials = sealedCookie(env.JWT_REFRESH_SECRET, 'credentials');
   const states = sealedCookie(env.JWT_REFRESH_SECRET, 'state');
@@ -280,7 +285,10 @@ export async function sketchfabRoutes(
       request.body,
     );
     const model = sketchfabModel(await provider(`models/${uid}`));
-    return answerLessonQuestion(
+    return governedMentorQuestion(
+      env,
+      producer,
+      request.principal!,
       {
         title: model.name,
         summary: `Model: ${model.name}. Author: ${model.author}. License: ${model.license}. This coach has metadata only and cannot see geometry or verify components.`,
@@ -293,7 +301,6 @@ export async function sketchfabRoutes(
         ],
       },
       question,
-      env,
     );
   });
   async function downloadModel(uid: string, token: string): Promise<Buffer> {

@@ -1,8 +1,12 @@
 'use client';
+import { LessonSectionVisual, LessonSectionVisualPicker } from './lesson-section-visual';
+import { lessonVisualSection } from '@void-space/types';
+import { AiWorkCenter } from './ai-work-center';
+import { HarnessApprovals } from './harness-approvals';
 import { LessonLicenseStatus, LessonLicenseTerms } from './lesson-license';
 import { readLessonLicense, type LessonLicenseType, type LessonLicense } from '@void-space/types';
 import Link from 'next/link';
-import { LessonSectionMark } from './lesson-section-mark';
+import { LessonJourney } from './lesson-journey';
 import { PlaygroundFullscreen } from './playground-fullscreen';
 import {
   ArrowLeft,
@@ -11,8 +15,8 @@ import {
   MessageCircle,
   Play,
   Send,
-  Sparkles,
-  Wand2,
+  PencilLine,
+  FilePenLine,
 } from 'lucide-react';
 import { LessonAnnotations } from './lesson-annotations';
 import { useEffect, useRef, useState } from 'react';
@@ -156,9 +160,12 @@ export function LessonEditor({ id }: { id?: string }) {
         sources: {
           id: string;
           title: string;
+          mime?: string;
+          metadata?: { generated?: boolean; reviewed?: boolean };
           passages: { id: string; page: number; text: string }[];
         }[];
       }>('/learning/sources'),
+    refetchInterval: 5000,
   });
   const assets = useQuery({
     queryKey: ['lesson-library-assets'],
@@ -180,7 +187,11 @@ export function LessonEditor({ id }: { id?: string }) {
     setDraft(p.definition);
     setRevision(p.revision);
     setSourceIds(p.definition.sourceIds);
-    setSectionId(p.definition.sections[0]!.id);
+    const requestedSection = new URLSearchParams(location.search).get('section');
+    setSectionId(
+      p.definition.sections.find((section) => section.id === requestedSection)?.id ??
+        p.definition.sections[0]!.id,
+    );
     setRelease(p.release);
     setVisibility(p.release?.visibility ?? 'private');
     setLicenseType(readLessonLicense(p.release?.licensing)?.licenseType ?? 'All-Rights-Reserved');
@@ -319,18 +330,24 @@ export function LessonEditor({ id }: { id?: string }) {
   const stagePlan = showProposal && proposal ? proposal : draft;
   const stageSection =
     stagePlan?.sections.find((s) => s.id === selected?.id) ?? stagePlan?.sections[0];
-  const stageCompanion = stagePlan?.sections.find(
-    (s) => s.kind !== 'quiz' && s.activity && s.activity.scene.kind !== 'none',
-  );
+  const stageCompanion =
+    stagePlan && stageSection ? lessonVisualSection(stagePlan, stageSection) : undefined;
   async function openPlayground(present = false) {
     await work(async () => {
       const current = dirty || !id ? await save() : { id };
       const r = await apiFetch<{ release: { id: string; tenantId: string } }>(
         `/learning/lesson-plans/${current.id}/study`,
         { method: 'POST' },
-      );
+      ).catch((cause: unknown) => {
+        if (cause instanceof Error && /annotation positions/i.test(cause.message)) {
+          throw new Error(
+            'Confirm or remove the proposed pins in Model annotations before opening Study or Present. Your draft is still saved.',
+          );
+        }
+        throw cause;
+      });
       router.push(
-        `/console/learn/lessons/${r.release.id}?tenant=${r.release.tenantId}${present ? '&present=true' : ''}`,
+        `/console/learn/lessons/${r.release.id}?tenant=${r.release.tenantId}${present ? '&present=true' : ''}${selected ? `&section=${selected.id}` : ''}`,
       );
     });
   }
@@ -339,14 +356,13 @@ export function LessonEditor({ id }: { id?: string }) {
       <section className="playground-assistant-content">
         <header className="playground-assistant-heading">
           <span>
-            <Sparkles size={18} />
+            <PencilLine size={18} />
           </span>
           <div>
             <h2>Lesson assistant</h2>
             <p>Make a change. Keep your place.</p>
           </div>
         </header>
-        {error && <Notice error>{error}</Notice>}
         <div className="playground-quick-actions" aria-label="Lesson AI actions">
           {[
             [
@@ -436,10 +452,13 @@ export function LessonEditor({ id }: { id?: string }) {
         </div>
         <div className="playground-run" aria-label="Saved AI work">
           {taskId ? (
-            <AgentActivity
-              steps={task.data?.task.progress ?? []}
-              status={task.data?.task.status ?? 'queued'}
-            />
+            <>
+              <AgentActivity
+                steps={task.data?.task.progress ?? []}
+                status={task.data?.task.status ?? 'queued'}
+              />
+              {taskId && <HarnessApprovals runId={taskId} />}
+            </>
           ) : (
             <p>
               Ask for an explanation, a better quiz or a clearer recap. Your lesson stays here while
@@ -851,10 +870,13 @@ export function LessonEditor({ id }: { id?: string }) {
         </Panel>
       )}
       {taskId && !draft && (
-        <AgentActivity
-          steps={task.data?.task.progress ?? []}
-          status={task.data?.task.status ?? 'queued'}
-        />
+        <>
+          <AgentActivity
+            steps={task.data?.task.progress ?? []}
+            status={task.data?.task.status ?? 'queued'}
+          />
+          {taskId && <HarnessApprovals runId={taskId} />}
+        </>
       )}
       {!draft && task.data?.task.status === 'failed' && (
         <Notice error>
@@ -864,7 +886,7 @@ export function LessonEditor({ id }: { id?: string }) {
       )}
       {draft && (
         <div
-          className={'lesson-playground' + (annotating ? ' is-annotating' : '')}
+          className={'lesson-playground lesson-authoring' + (annotating ? ' is-annotating' : '')}
           data-panel={mobilePanel}
         >
           <header className="playground-header">
@@ -879,7 +901,7 @@ export function LessonEditor({ id }: { id?: string }) {
             </div>
             <nav aria-label="Lesson modes" className="playground-modes">
               <button aria-current="page">
-                <Wand2 size={15} />
+                <FilePenLine size={15} />
                 Create
               </button>
               <button
@@ -899,6 +921,7 @@ export function LessonEditor({ id }: { id?: string }) {
                 Present
               </button>
             </nav>
+            <AiWorkCenter />
             <PlaygroundFullscreen />
           </header>
           <div className="playground-toolbar">
@@ -953,6 +976,11 @@ export function LessonEditor({ id }: { id?: string }) {
               Review &amp; share
             </button>
           </div>
+          {error && (
+            <div className="playground-error">
+              <Notice error>{error}</Notice>
+            </div>
+          )}
           <nav className="playground-mobile-tabs" aria-label="Playground panels">
             <button
               aria-pressed={mobilePanel === 'lesson'}
@@ -971,31 +999,17 @@ export function LessonEditor({ id }: { id?: string }) {
           </nav>
           <div className="playground-body">
             <section className="playground-stage" aria-label="Lesson stage and timeline">
-              <aside className="playground-timeline" aria-label="Lesson outline">
-                {draft.sections.map((s, i) => (
-                  <button
-                    key={s.id}
-                    aria-current={s.id === selected?.id ? 'step' : undefined}
-                    className={
-                      action +
-                      ' flex w-full items-center justify-between gap-2 text-left ' +
-                      (s.id === selected?.id ? 'bg-veil-6' : '')
-                    }
-                    onClick={() => {
-                      setSectionId(s.id);
-                      setAnnotating(false);
-                      setMobilePanel('lesson');
-                    }}
-                  >
-                    <span className="playground-step-title">
-                      <LessonSectionMark kind={s.kind} />
-                      <span>
-                        {i + 1}. {s.title}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs">{s.minutes} min</span>
-                  </button>
-                ))}
+              <aside className="author-outline">
+                <LessonJourney
+                  sections={draft.sections}
+                  currentId={selected?.id ?? ''}
+                  author
+                  onNavigate={(next) => {
+                    setSectionId(next);
+                    setAnnotating(false);
+                    setMobilePanel('lesson');
+                  }}
+                />
               </aside>
               <div className="playground-stage">
                 <div className="playground-stage-heading">
@@ -1051,10 +1065,14 @@ export function LessonEditor({ id }: { id?: string }) {
                   <Panel>
                     <h2 className="text-2xl font-semibold">{stageSection.title}</h2>
                     <p className="whitespace-pre-wrap leading-relaxed">{stageSection.body}</p>
+                    {stageCompanion?.visual && (
+                      <LessonSectionVisual visual={stageCompanion.visual} />
+                    )}
                     {(stageSection.activity || stageCompanion?.activity) && (
                       <LessonActivity
                         key={`${stageSection.id}:${revision}:${showProposal}`}
                         activity={stageSection.activity ?? stageCompanion!.activity!}
+                        hideVisual={!!stageSection.visual || !!stageCompanion?.visual}
                         companion={
                           stageSection.activity?.scene.kind === 'none'
                             ? stageCompanion?.activity
@@ -1070,9 +1088,24 @@ export function LessonEditor({ id }: { id?: string }) {
                         exploreOnly={!stageSection.activity || stageSection.kind === 'exploration'}
                       />
                     )}
-                    {draft.sketchfabUrl && stageSection.kind === 'exploration' && (
-                      <SketchfabWorkbench compact initialLink={draft.sketchfabUrl} />
-                    )}
+                    {!stageCompanion?.visual &&
+                      draft.sketchfabUrl &&
+                      stageSection.kind === 'exploration' && (
+                        <SketchfabWorkbench compact initialLink={draft.sketchfabUrl} />
+                      )}
+                    <details className="section-model-options">
+                      <summary>Change this section’s model</summary>
+                      <LessonSectionVisualPicker
+                        key={stageSection.id}
+                        section={stageSection}
+                        onChange={(next) =>
+                          change({
+                            ...draft,
+                            sections: draft.sections.map((s) => (s.id === next.id ? next : s)),
+                          })
+                        }
+                      />
+                    </details>
                     {stageSection.notes && (
                       <details>
                         <summary>Teaching notes</summary>
@@ -1139,6 +1172,7 @@ export function LessonEditor({ id }: { id?: string }) {
                     {selected && (
                       <Panel>
                         <LessonSectionEditor
+                          key={selected.id}
                           section={selected}
                           sources={
                             sources.data?.sources.filter((s) => sourceIds.includes(s.id)) ?? []

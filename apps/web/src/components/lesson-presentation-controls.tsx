@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { LessonPlan, LearningTarget } from '@void-space/types';
-import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { action } from './learning-ui';
 
 export function LessonPresentationControls({
@@ -11,7 +11,9 @@ export function LessonPresentationControls({
   targets,
   onNavigate,
   onTarget,
+  paused = false,
 }: {
+  paused?: boolean;
   section: LessonPlan['sections'][number];
   index: number;
   sections: LessonPlan['sections'];
@@ -40,7 +42,13 @@ export function LessonPresentationControls({
     setRunning(automatic);
   }, [section.id, duration]);
   useEffect(() => {
-    if (!running) return;
+    if (!paused) return;
+    setRunning(false);
+    setAutomatic(false);
+    setReadAloud(false);
+  }, [paused]);
+  useEffect(() => {
+    if (!running || paused) return;
     const end = Date.now() + remainingRef.current * 1000;
     const tick = () => {
       const next = Math.max(0, Math.ceil((end - Date.now()) / 1000));
@@ -57,7 +65,7 @@ export function LessonPresentationControls({
     };
     const timer = window.setInterval(tick, 200);
     return () => window.clearInterval(timer);
-  }, [running, automatic, section.id, index, sections]);
+  }, [running, automatic, section.id, index, sections, paused]);
   // Spend the first third on the introduction, then highlight each reviewed pin in order.
   const elapsed = duration - remaining;
   const targetIndex =
@@ -111,7 +119,8 @@ export function LessonPresentationControls({
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       const element = event.target as HTMLElement;
-      if (element.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (paused || element.closest('input,textarea,select,dialog,[contenteditable="true"]'))
+        return;
       if (event.key === 'ArrowRight' && index < sections.length - 1) {
         event.preventDefault();
         setAutomatic(false);
@@ -137,7 +146,7 @@ export function LessonPresentationControls({
       window.removeEventListener('keydown', keys);
       document.removeEventListener('fullscreenchange', fullscreen);
     };
-  }, [index, sections, duration]);
+  }, [index, sections, duration, paused]);
   function navigate(next: number) {
     setRunning(false);
     setAutomatic(false);
@@ -145,87 +154,113 @@ export function LessonPresentationControls({
   }
   return (
     <section className="lesson-presentation-controls" aria-label="Presentation controls">
-      <div className="presentation-position">
-        <span>
-          Section {index + 1} of {sections.length}
-        </span>
+      <progress
+        aria-label="Presentation section position"
+        max={sections.length}
+        value={index + 1}
+      />
+      <div className="presentation-navigation">
+        <button
+          type="button"
+          aria-label="Previous section"
+          disabled={paused || index === 0}
+          onClick={() => navigate(index - 1)}
+        >
+          <ChevronLeft size={20} />
+        </button>
+        <label>
+          <span className="sr-only">Presentation section</span>
+          <select
+            disabled={paused}
+            value={section.id}
+            onChange={(e) => navigate(sections.findIndex((s) => s.id === e.target.value))}
+          >
+            {sections.map((s, i) => (
+              <option key={s.id} value={s.id}>
+                {i + 1} / {sections.length} · {s.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="lesson-primary"
+          disabled={paused || index === sections.length - 1}
+          onClick={() => navigate(index + 1)}
+        >
+          {index === sections.length - 1 ? 'Last section' : 'Next section'}
+          <ChevronRight size={20} />
+        </button>
         <output aria-label="Section timer">
           {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
         </output>
-        <progress aria-label="Section elapsed time" max={duration} value={elapsed} />
-      </div>
-      <div className="presentation-actions">
-        <button className={action} disabled={index === 0} onClick={() => navigate(index - 1)}>
-          Previous section
-        </button>
-        <button
-          className={action}
-          disabled={index === sections.length - 1}
-          onClick={() => navigate(index + 1)}
-        >
-          Next section
-        </button>
-        <button
-          className={action}
-          onClick={() => {
-            if (!remaining) setRemaining(duration);
-            setRunning(!running);
-          }}
-        >
-          {running ? <Pause size={16} /> : <Play size={16} />}
-          {running ? 'Pause timer' : 'Start timer'}
-        </button>
-        <button
-          className={action}
-          aria-pressed={automatic}
-          onClick={async (event) => {
-            if (automatic) {
-              setAutomatic(false);
-              setRunning(false);
-              return;
-            }
-            setMessage('');
-            setAutomatic(true);
-            setFinished(false);
-            if (!remaining) setRemaining(duration);
-            setRunning(true);
-            const stage = event.currentTarget.closest<HTMLElement>('.lesson-playground');
-            if (!document.fullscreenElement && document.fullscreenEnabled)
-              try {
-                await stage?.requestFullscreen();
-              } catch {
-                setMessage(
-                  'Browser fullscreen was unavailable. The presentation fills this window.',
-                );
-              }
-          }}
-        >
-          {automatic ? 'Stop autoplay' : 'Start autoplay'}
-        </button>
-        <button
-          className={action}
-          onClick={() => {
-            setRemaining(duration);
-            setRunning(false);
-            setAutomatic(false);
-            setFinished(false);
-          }}
-          aria-label="Restart section timer"
-        >
-          <RotateCcw size={16} />
-        </button>
-        <button
-          className={action}
-          disabled={!speechAvailable}
-          aria-pressed={readAloud}
-          onClick={() => {
-            setMessage('');
-            setReadAloud(!readAloud);
-          }}
-        >
-          {readAloud ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          {readAloud ? 'Stop reading' : 'Read aloud'}
-        </button>
+        <details className="presentation-playback-options">
+          <summary>Playback options</summary>
+          <div className="presentation-actions">
+            <button
+              className={action}
+              onClick={() => {
+                if (!remaining) setRemaining(duration);
+                setRunning(!running);
+              }}
+            >
+              {running ? <Pause size={16} /> : <Play size={16} />}
+              {running ? 'Pause timer' : 'Start timer'}
+            </button>
+            <button
+              className={action}
+              aria-pressed={automatic}
+              onClick={async (event) => {
+                if (automatic) {
+                  setAutomatic(false);
+                  setRunning(false);
+                  return;
+                }
+                setMessage('');
+                setAutomatic(true);
+                setFinished(false);
+                if (!remaining) setRemaining(duration);
+                setRunning(true);
+                const stage = event.currentTarget.closest<HTMLElement>('.lesson-playground');
+                if (!document.fullscreenElement && document.fullscreenEnabled)
+                  try {
+                    await stage?.requestFullscreen();
+                  } catch {
+                    setMessage(
+                      'Browser fullscreen was unavailable. The presentation fills this window.',
+                    );
+                  }
+              }}
+            >
+              {automatic ? 'Stop autoplay' : 'Start autoplay'}
+            </button>
+            <button
+              className={action}
+              onClick={() => {
+                setRemaining(duration);
+                setRunning(false);
+                setAutomatic(false);
+                setFinished(false);
+              }}
+              aria-label="Restart section timer"
+            >
+              <RotateCcw size={16} />
+            </button>
+            <button
+              className={action}
+              disabled={!speechAvailable}
+              aria-pressed={readAloud}
+              onClick={() => {
+                setMessage('');
+                setReadAloud(!readAloud);
+              }}
+            >
+              {readAloud ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {readAloud ? 'Stop reading' : 'Read aloud'}
+            </button>
+            <progress aria-label="Section elapsed time" max={duration} value={elapsed} />
+          </div>
+        </details>
       </div>
       <p className="presentation-playback-status" role="status">
         {message && <span>{message} </span>}

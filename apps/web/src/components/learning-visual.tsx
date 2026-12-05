@@ -117,6 +117,7 @@ export default function LearningVisual({
   if (scene.kind === 'model' && scene.privateModelId)
     return (
       <ModelStage
+        className="lesson-model-canvas"
         presentation={!editorControls}
         cid={null}
         sourceUrl={visualUrl ?? `${API_PUBLIC_BASE}/learning/library/${scene.privateModelId}/file`}
@@ -143,6 +144,7 @@ export default function LearningVisual({
     const m = scene.media;
     return (
       <ModelStage
+        className="lesson-model-canvas"
         presentation={!editorControls}
         cid={m.cid}
         sourceUrl={visualUrl}

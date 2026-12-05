@@ -13,6 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 // writes, and that means a real database. The Prisma clients are constructed at module-evaluation
 // time, so this has to happen here rather than in a setup file (same approach as `packages/db` and
 // `apps/api`).
+// Legacy fixtures stay v1 by default; approval-specific tests explicitly opt into v2.
+process.env.LEARNING_HARNESS_VERSION ??= '1';
 const envPath = resolve(here, '../../.env');
 if (existsSync(envPath)) {
   for (const rawLine of readFileSync(envPath, 'utf8').split('\n')) {

@@ -1,5 +1,9 @@
 'use client';
-import { ModelPicker } from './model-picker';
+import { LessonVisualChoice } from './lesson-visual-choice';
+import { AgentPlanCard } from './agent-plan-card';
+import { HarnessApprovals } from './harness-approvals';
+import { AgentLessonResult } from './agent-lesson-result';
+import type { AgentInteractionMode, LessonVisualPreference, LessonPlan } from '@void-space/types';
 import { LibraryModelPreview } from './library-model-preview';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -15,7 +19,7 @@ import {
   Link2,
   Plus,
   Search,
-  Sparkles,
+  Box,
   History,
   ImagePlus,
   X,
@@ -27,6 +31,14 @@ import { LessonSources } from './lesson-sources';
 import { LearningHistoryDialog } from './learning-history-dialog';
 import { AgentResponse } from './agent-response';
 interface Result {
+  definition?: LessonPlan;
+  plannedIllustrations?: { sectionKind: string; prompt: string; rationale: string }[];
+  needsDetails?: boolean;
+  planning?: boolean;
+  modelSelectionRequired?: boolean;
+  questions?: string[];
+  proposedSteps?: { id: string; action: string; instruction?: string }[];
+  illustrations?: { sourceId: string; sectionId: string; title: string }[];
   sources?: { title: string; page: number; text: string; sourceId: string; passageId: string }[];
   planId?: string;
   proposal?: boolean;
@@ -55,6 +67,9 @@ interface Task {
   input?: {
     threadId?: string;
     context?: {
+      mode?: AgentInteractionMode;
+      visualPreference?: LessonVisualPreference;
+      illustrations?: 'auto' | 'off';
       privateModelId?: string;
       assetId?: string;
       asset?: { id: string };
@@ -92,6 +107,9 @@ export function PersonalLearningAgent() {
     [message, setMessage] = useState(''),
     [sourceIds, setSourceIds] = useState<string[]>([]),
     [model, setModel] = useState(''),
+    [mode, setMode] = useState<AgentInteractionMode>('act'),
+    [visualPreference, setVisualPreference] = useState<LessonVisualPreference>('ask'),
+    [illustrations, setIllustrations] = useState(true),
     [planId, setPlanId] = useState(''),
     [duration, setDuration] = useState(30),
     [audience, setAudience] = useState('Learners aged 13+'),
@@ -105,6 +123,17 @@ export function PersonalLearningAgent() {
     [folderTitle, setFolderTitle] = useState(''),
     [attachments, setAttachments] = useState(false),
     [settings, setSettings] = useState(false);
+  const [preview, setPreview] = useState<{
+    id: string;
+    proposalTaskId?: string;
+    proposalDefinition?: LessonPlan;
+    illustrations?: Result['illustrations'];
+  } | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(true);
+  const [mobilePreview, setMobilePreview] = useState(false);
+  const [answerInChat, setAnswerInChat] = useState(false);
+  const conversationRef = useRef<HTMLElement>(null);
+  const previewReturnFocus = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const node = input.current;
@@ -157,6 +186,30 @@ export function PersonalLearningAgent() {
     refetchInterval: (q) =>
       q.state.data?.tasks.some((t) => ['queued', 'active'].includes(t.status)) ? 2000 : false,
   });
+  const latestAssistant = thread.data?.thread.messages.filter((m) => m.role === 'assistant').at(-1);
+  const answering =
+    !!latestAssistant?.result?.planning &&
+    !!latestAssistant.result.questions?.length &&
+    !answerInChat;
+  useEffect(() => setAnswerInChat(false), [latestAssistant?.taskId]);
+  const latestArtifact = thread.data?.thread.messages
+    .filter((m) => m.role === 'assistant' && m.result?.planId)
+    .at(-1);
+  useEffect(() => {
+    if (!latestArtifact?.result?.planId) {
+      setPreview(null);
+      return;
+    }
+    const r = latestArtifact.result;
+    setPreview({
+      id: r.planId!,
+      proposalTaskId: r.proposal ? latestArtifact.taskId : undefined,
+      proposalDefinition: r.proposal ? r.definition : undefined,
+      illustrations: r.illustrations,
+    });
+    setPreviewOpen(true);
+    setMobilePreview(false);
+  }, [thread.data?.thread.id, latestArtifact?.taskId]);
   const selectedModel = useQuery({
     queryKey: ['model-picker-selected', model],
     enabled: !!model,
@@ -176,7 +229,9 @@ export function PersonalLearningAgent() {
     queryFn: () => apiFetch<{ task: Task }>(`/learning/tasks/${taskId}`),
     enabled: !!taskId,
     refetchInterval: (q) =>
-      ['completed', 'failed', 'cancelled'].includes(q.state.data?.task.status ?? '') ? false : 1500,
+      ['completed', 'failed', 'cancelled', 'expired'].includes(q.state.data?.task.status ?? '')
+        ? false
+        : 1500,
   });
   useEffect(() => {
     const q = new URLSearchParams(location.search);
@@ -199,6 +254,8 @@ export function PersonalLearningAgent() {
       setHistoryTab('activity');
     }
     setPlanId(q.get('plan') ?? '');
+    const visual = q.get('visualPreference');
+    if (visual === 'none' || visual === 'illustrations') setVisualPreference(visual);
     if (q.get('asset')) setModel(`asset:${q.get('asset')}`);
     if (q.get('model')) setModel(`private:${q.get('model')}`);
     if (q.get('intent') === 'labels')
@@ -207,6 +264,8 @@ export function PersonalLearningAgent() {
       );
   }, []);
   useEffect(() => {
+    if (task.data && ['queued', 'active', 'completed'].includes(task.data.task.status))
+      setError('');
     if (task.data?.task.status === 'completed') {
       if (task.data.task.result?.modelId && task.data.task.result.labels) {
         router.push(
@@ -230,7 +289,12 @@ export function PersonalLearningAgent() {
       );
   }, [task.data?.task.id, task.data?.task.status]);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    if (latestAssistant?.result?.planning)
+      conversationRef.current
+        ?.querySelectorAll<HTMLElement>('.agent-message')
+        .item((thread.data?.thread.messages.length ?? 1) - 1)
+        ?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    else bottom.current?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }, [thread.data?.thread.messages.length]);
   useEffect(() => {
     const last = [...(thread.data?.thread.messages ?? [])].reverse().find((m) => m.taskId);
@@ -256,6 +320,9 @@ export function PersonalLearningAgent() {
       if (!sourceIds.length) setSourceIds(context.sourceIds ?? []);
       if (context.durationMinutes) setDuration(context.durationMinutes);
       if (context.audience) setAudience(context.audience);
+      if (context.mode) setMode(context.mode);
+      if (context.visualPreference) setVisualPreference(context.visualPreference);
+      if (context.illustrations) setIllustrations(context.illustrations === 'auto');
       restoredContext.current = threadId;
     }
     if (model || new URLSearchParams(location.search).get('modelSelection') === 'none') return;
@@ -268,7 +335,8 @@ export function PersonalLearningAgent() {
     window.history.replaceState(null, '', url.pathname + url.search);
   }, [task.data?.task.id, threadId]);
   const running =
-    !!taskId && !['completed', 'failed', 'cancelled'].includes(task.data?.task.status ?? '');
+    !!taskId &&
+    !['completed', 'failed', 'cancelled', 'expired'].includes(task.data?.task.status ?? '');
   useEffect(() => {
     if (!running || task.data?.task.kind !== 'agent_turn' || typeof EventSource === 'undefined')
       return;
@@ -289,16 +357,26 @@ export function PersonalLearningAgent() {
   function chooseModel(next: string) {
     restoredContext.current = threadId;
     setModel(next);
+    setVisualPreference(next ? 'model' : 'ask');
+    pending.current = null;
     const url = new URL(location.href);
-    for (const key of ['model', 'asset', 'modelSelection']) url.searchParams.delete(key);
+    for (const key of ['model', 'asset', 'modelSelection', 'visualPreference'])
+      url.searchParams.delete(key);
     if (next.startsWith('private:')) url.searchParams.set('model', next.slice(8));
     else if (next.startsWith('asset:')) url.searchParams.set('asset', next.slice(6));
     else url.searchParams.set('modelSelection', 'none');
     window.history.replaceState(null, '', url.pathname + url.search);
   }
-  async function send(e?: FormEvent) {
+  async function send(
+    e?: FormEvent,
+    approval?: { taskId: string },
+    reply?: { message: string; mode: AgentInteractionMode },
+  ) {
     e?.preventDefault();
-    if (!message.trim() || busy || running || (threadId && !thread.data)) return;
+    const outgoing = approval
+      ? 'Create the reviewed plan using my selected visual approach.'
+      : (reply?.message ?? message).trim();
+    if (!outgoing || busy || running || (threadId && !thread.data)) return;
     setBusy(true);
     setError('');
     try {
@@ -323,9 +401,9 @@ export function PersonalLearningAgent() {
         return;
       }
       const event =
-        pending.current?.message === message.trim()
+        !approval && pending.current?.message === outgoing
           ? pending.current
-          : { eventKey: crypto.randomUUID(), message: message.trim() };
+          : { eventKey: crypto.randomUUID(), message: outgoing };
       pending.current = event;
       const r = await apiFetch<{ taskId: string }>(
         `/learning/agent/threads/${current.id}/messages`,
@@ -333,6 +411,10 @@ export function PersonalLearningAgent() {
           method: 'POST',
           body: {
             ...event,
+            mode: approval ? 'act' : (reply?.mode ?? mode),
+            visualPreference,
+            illustrations: illustrations && visualPreference !== 'none' ? 'auto' : 'off',
+            ...(approval ? { approvedPlanTaskId: approval.taskId } : {}),
             revision: current.revision,
             sourceIds,
             durationMinutes: duration,
@@ -373,7 +455,15 @@ export function PersonalLearningAgent() {
     window.history.replaceState(null, '', `/console/learn/agent?thread=${id}`);
   }
   return (
-    <div className={'agent-room' + (!threadId && !taskId ? ' is-start' : '')}>
+    <div
+      className={
+        'agent-room ai-studio' +
+        (!threadId && !taskId ? ' is-start' : '') +
+        (preview && previewOpen ? ' has-preview' : '') +
+        (answering && !running ? ' is-answering' : '')
+      }
+      data-mobile-preview={mobilePreview || undefined}
+    >
       <div className="agent-room-heading">
         <div>
           <h1>Ask AI</h1>
@@ -389,7 +479,7 @@ export function PersonalLearningAgent() {
             }
             title={
               activity.data?.pages[0]?.imageAvailable
-                ? 'Describe an illustration in the message box, then generate it with Flux'
+                ? 'Describe an illustration in the message box, then create a private image.'
                 : 'Image generation is unavailable for now. You can upload images in My sources.'
             }
             onClick={async () => {
@@ -569,6 +659,9 @@ export function PersonalLearningAgent() {
                       Download {t.format.toUpperCase()}
                     </a>
                   )}
+                  {['awaiting_approval', 'failed'].includes(t.status) && (
+                    <HarnessApprovals runId={t.id} />
+                  )}
                   {t.kind === 'image_generate' && t.status === 'failed' && (
                     <button
                       className="agent-pill"
@@ -649,423 +742,573 @@ export function PersonalLearningAgent() {
           )}
         </section>
       </LearningHistoryDialog>
-      <div className="agent-conversation-pane">
-        {thread.data?.thread && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-dim">
-            <span>{thread.data.thread.title}</span>
-            <label className="ml-auto">
-              Folder{' '}
-              <select
-                className="rounded-lg border border-hairline p-2"
-                value={thread.data.thread.folderId ?? ''}
-                onChange={(e) =>
-                  void apiFetch(`/learning/agent/threads/${threadId}`, {
-                    method: 'PATCH',
-                    body: { folderId: e.target.value || null },
-                  })
-                    .then(() => {
-                      void thread.refetch();
-                      void list.refetch();
-                    })
-                    .catch((e) => setError(e.message))
-                }
-              >
-                <option value="">No folder</option>
-                {list.data?.folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
-        {!thread.data?.thread.messages.length ? (
-          <section className="agent-hero">
-            <span className="learning-eyebrow">
-              <Sparkles size={15} /> Your learning partner
-            </span>
-            <h2>
-              What would you like
-              <br />
-              to teach or learn?
-            </h2>
-            <p>Turn an idea, your notes or a 3D model into a lesson you can explore.</p>
-          </section>
-        ) : (
-          <section className="agent-message-list" aria-label="Conversation">
-            {thread.data.thread.messages.map((m, i) => (
-              <article key={`${m.taskId ?? i}-${m.role}`} className={`agent-message ${m.role}`}>
-                <span className="mb-1 block text-xs text-ink-dim">
-                  {m.role === 'user' ? 'You' : 'Void Space'}
-                </span>
-                {m.role === 'assistant' ? (
-                  <AgentResponse content={m.content} sources={m.result?.sources} />
-                ) : (
-                  m.content
-                )}
-                {!!m.result?.sources?.length && (
-                  <details className="mt-3 whitespace-normal text-xs">
-                    <summary className="cursor-pointer">Sources used</summary>
-                    {m.result.sources.map((p) => (
-                      <blockquote
-                        className="mt-3 border-l border-hairline pl-3"
-                        key={`${p.sourceId}:${p.passageId}`}
-                      >
-                        {p.text}
-                        <cite className="block">
-                          {p.title} · page {p.page}
-                        </cite>
-                      </blockquote>
-                    ))}
-                  </details>
-                )}
-                {m.taskId &&
-                  (m.role === 'assistant' ||
-                    !thread.data.thread.messages.some(
-                      (other) => other.role === 'assistant' && other.taskId === m.taskId,
-                    )) &&
-                  (() => {
-                    const saved = thread.data.tasks?.find((t) => t.id === m.taskId);
-                    return saved ? (
-                      <AgentActivity steps={saved.progress ?? []} status={saved.status} compact />
-                    ) : null;
-                  })()}
-                {m.result?.sourceId && m.result.image && (
-                  <div className="agent-result-image">
-                    <img
-                      src={`/api/v1/learning/sources/${m.result.sourceId}/file`}
-                      alt="AI-generated educational illustration requiring review"
-                    />
-                    <p>Generated illustration · review before teaching</p>
-                    <Link href="/console/learn/sources">Open in my sources</Link>
-                  </div>
-                )}
-                {m.result?.planId && (
-                  <div className="agent-result">
-                    <BookOpen size={22} />
-                    <div>
-                      <p className="text-xs text-ink-dim">
-                        {m.result.proposal ? 'Reviewable revision' : 'Private lesson draft'}
-                      </p>
-                      <Link
-                        href={`/console/learn/drafts/${m.result.planId}${m.result.proposal ? `?proposal=${m.taskId}` : ''}`}
-                      >
-                        {m.result.proposal ? 'Review proposed changes' : 'Open your lesson'}
-                      </Link>
-                    </div>
-                  </div>
-                )}
-                {m.result?.modelId && !m.result.planId && (
-                  <div className="agent-result">
-                    <Sparkles size={20} />
-                    <Link
-                      href={`/console/learn/library/${m.result.modelId}/annotate?proposal=${m.taskId}`}
-                    >
-                      Review component labels
-                    </Link>
-                  </div>
-                )}
-                {m.result?.lessons?.map((l) => (
-                  <div className="agent-result" key={l.id}>
-                    <Link href={`/console/learn/drafts/${l.id}`}>{l.title}</Link>
-                  </div>
-                ))}
-                {m.result?.models?.map((l) => (
-                  <div className="agent-result" key={l.id}>
-                    <Link
-                      className="agent-model-result"
-                      href={`/console/learn/library?model=${l.id}`}
-                    >
-                      <LibraryModelPreview
-                        title={l.title}
-                        modelUrl={`${API_PUBLIC_BASE}/learning/library/${l.id}/file`}
-                        src={`${API_PUBLIC_BASE}/learning/library/${l.id}/thumbnail`}
-                      />
-                      {l.title}
-                    </Link>
-                  </div>
-                ))}
-              </article>
-            ))}
-            <div ref={bottom} />
-          </section>
-        )}
-        {taskId && !thread.data?.tasks?.some((t) => t.id === taskId) && (
-          <div className="agent-status">
-            <AgentActivity
-              steps={task.data?.task.progress ?? []}
-              status={task.data?.task.status ?? 'queued'}
-            />
-          </div>
-        )}
-        {task.data?.task.result?.image &&
-          task.data.task.result.sourceId &&
-          !thread.data?.thread.messages.some(
-            (m) => m.role === 'assistant' && m.taskId === taskId,
-          ) && (
-            <div className="agent-result-image">
-              <img
-                src={`/api/v1/learning/sources/${task.data.task.result.sourceId}/file`}
-                alt="AI-generated illustration requiring review"
-              />
-              <p>Generated illustration · review before teaching</p>
-              <Link href="/console/learn/sources">Open in my sources</Link>
-            </div>
-          )}
-        {thread.error && (
-          <p role="alert" className="agent-status agent-error">
-            {thread.error.message}
-          </p>
-        )}
-        {error && (
-          <div role="alert" className="agent-status agent-error">
-            {error}
-            <div className="mt-2 flex flex-wrap gap-3">
-              <Link
-                className="underline"
-                href={
-                  model.startsWith('private:')
-                    ? `/console/learn/library?model=${model.slice(8)}`
-                    : model.startsWith('asset:')
-                      ? `/console/learn/create?asset=${model.slice(6)}`
-                      : '/console/learn/create'
-                }
-              >
-                {model.startsWith('private:')
-                  ? 'Continue with this model without AI'
-                  : 'Use editable lesson structure'}
-              </Link>
-              {thread.data?.thread.messages.at(-1)?.role === 'user' && (
-                <button
-                  className="underline"
-                  onClick={() => {
-                    setMessage(thread.data!.thread.messages.at(-1)!.content);
-                    setTaskId('');
-                    setError('');
-                    input.current?.focus();
-                  }}
-                >
-                  Edit and retry
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-        <div className="agent-composer-wrap">
-          {(model || sourceIds.length > 0 || planId) && (
-            <div className="agent-attachments" aria-label="Selected material">
-              {model && (
-                <button type="button" className="agent-pill" onClick={() => chooseModel('')}>
-                  <span className="model-picker-selected-preview">
-                    <LibraryModelPreview
-                      key={model}
-                      src={selectedModel.data?.item.thumbnailUrl?.replace(
-                        '/api/v1',
-                        API_PUBLIC_BASE,
-                      )}
-                      modelUrl={selectedModel.data?.item.modelUrl?.replace(
-                        '/api/v1',
-                        API_PUBLIC_BASE,
-                      )}
-                      title={selectedModel.data?.item.title ?? 'Selected model'}
-                    />
-                  </span>
-                  {selectedModel.data?.item.title ?? 'Selected model'}
-                  <X size={14} aria-label="Remove model" />
-                </button>
-              )}
-              {!!sourceIds.length && (
-                <button type="button" className="agent-pill" onClick={() => setAttachments(true)}>
-                  <Link2 size={14} />
-                  {sourceIds.length} sources
-                </button>
-              )}
-              {planId && (
-                <button type="button" className="agent-pill" onClick={() => setSettings(true)}>
-                  <BookOpen size={14} />
-                  {lessons.data?.plans.find((p) => p.id === planId)?.title ?? 'Selected lesson'}
-                </button>
-              )}
-            </div>
-          )}
-          {attachments && (
-            <div id="agent-attachments-panel" className="agent-drawer">
-              <LessonSources
-                selected={sourceIds}
-                onChange={(ids) => {
-                  restoredContext.current = threadId;
-                  setSourceIds(ids);
-                }}
-              />
-              <Link className="mt-3 inline-block text-xs underline" href="/console/learn/library">
-                Upload a private 3D model in Library
-              </Link>
-            </div>
-          )}
-          {settings && (
-            <div id="agent-settings-panel" className="agent-drawer grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-2 text-xs">
-                Audience
-                <input
-                  className="rounded-lg border border-hairline bg-white p-2"
-                  value={audience}
-                  maxLength={200}
-                  onChange={(e) => setAudience(e.target.value)}
-                />
-              </label>
-              <label className="grid gap-2 text-xs">
-                Lesson to revise
+      <div className="ai-studio-body">
+        <div className="agent-conversation-pane">
+          {thread.data?.thread && (
+            <div className="ai-conversation-context">
+              <span>{thread.data.thread.title}</span>
+              <label className="ml-auto">
+                Folder{' '}
                 <select
-                  className="rounded-lg border border-hairline bg-white p-2"
-                  value={planId}
-                  onChange={(e) => setPlanId(e.target.value)}
+                  className="rounded-lg border border-hairline p-2"
+                  value={thread.data.thread.folderId ?? ''}
+                  onChange={(e) =>
+                    void apiFetch(`/learning/agent/threads/${threadId}`, {
+                      method: 'PATCH',
+                      body: { folderId: e.target.value || null },
+                    })
+                      .then(() => {
+                        void thread.refetch();
+                        void list.refetch();
+                      })
+                      .catch((e) => setError(e.message))
+                  }
                 >
-                  <option value="">Create a new lesson</option>
-                  {lessons.data?.plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
+                  <option value="">No folder</option>
+                  {list.data?.folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.title}
                     </option>
                   ))}
                 </select>
               </label>
             </div>
           )}
-          <form className="agent-composer" onSubmit={(e) => void send(e)}>
-            <label htmlFor="personal-agent-message" className="sr-only">
-              Message your learning agent
-            </label>
-            <textarea
-              ref={input}
-              rows={1}
-              id="personal-agent-message"
-              value={message}
-              maxLength={4000}
-              onChange={(e) => {
-                setMessage(e.target.value);
-                pending.current = null;
-              }}
-              placeholder="Ask your learning agent…"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-            />
-            <div className="agent-composer-bar">
-              <div className="agent-compose-tools">
-                <button
-                  type="button"
-                  className="agent-compose-tool"
-                  aria-expanded={attachments}
-                  aria-controls={attachments ? 'agent-attachments-panel' : undefined}
-                  onClick={() => setAttachments(!attachments)}
+          {!thread.data?.thread.messages.length ? (
+            <section className="agent-hero">
+              <h2>What are we learning today?</h2>
+              <p>Start with a topic, your notes or a 3D model.</p>
+            </section>
+          ) : (
+            <section ref={conversationRef} className="agent-message-list" aria-label="Conversation">
+              {thread.data.thread.messages.map((m, i) => (
+                <article key={`${m.taskId ?? i}-${m.role}`} className={`agent-message ${m.role}`}>
+                  <span className="mb-1 block text-xs text-ink-dim">
+                    {m.role === 'user' ? 'You' : 'Void Space'}
+                  </span>
+                  {m.role === 'assistant' ? (
+                    !m.result?.planning && !m.result?.planId ? (
+                      <AgentResponse content={m.content} sources={m.result?.sources} />
+                    ) : null
+                  ) : m.content.includes('These answers complete my planning brief.') ? (
+                    <details className="ai-answer-receipt">
+                      <summary>Planning preferences updated</summary>
+                      <AgentResponse
+                        content={
+                          m.content.split('\n\nThese answers complete my planning brief.')[0]!
+                        }
+                      />
+                    </details>
+                  ) : (
+                    m.content
+                  )}
+                  {!!m.result?.sources?.length && (
+                    <details className="mt-3 whitespace-normal text-xs">
+                      <summary className="cursor-pointer">Sources used</summary>
+                      {m.result.sources.map((p) => (
+                        <blockquote
+                          className="mt-3 border-l border-hairline pl-3"
+                          key={`${p.sourceId}:${p.passageId}`}
+                        >
+                          {p.text}
+                          <cite className="block">
+                            {p.title} · page {p.page}
+                          </cite>
+                        </blockquote>
+                      ))}
+                    </details>
+                  )}
+                  {m.taskId &&
+                    !m.result?.planning &&
+                    (m.role === 'assistant' ||
+                      !thread.data.thread.messages.some(
+                        (other) => other.role === 'assistant' && other.taskId === m.taskId,
+                      )) &&
+                    (() => {
+                      const saved = thread.data.tasks?.find((t) => t.id === m.taskId);
+                      return saved ? (
+                        <AgentActivity steps={saved.progress ?? []} status={saved.status} compact />
+                      ) : null;
+                    })()}
+                  {m.result?.sourceId && m.result.image && !m.result.planId && (
+                    <div className="agent-result-image">
+                      <img
+                        src={`/api/v1/learning/sources/${m.result.sourceId}/file`}
+                        alt="AI-generated educational illustration requiring review"
+                      />
+                      <p>Generated illustration · review before teaching</p>
+                      <Link href="/console/learn/sources">Open in my sources</Link>
+                    </div>
+                  )}
+                  {m.taskId && m.role === 'assistant' && <HarnessApprovals runId={m.taskId} />}
+                  {m.result?.planning && (
+                    <AgentPlanCard
+                      summary={m.content}
+                      active={m.taskId === latestAssistant?.taskId && !running}
+                      busy={busy || running}
+                      questions={m.result.questions}
+                      steps={m.result.proposedSteps}
+                      illustrations={m.result.plannedIllustrations}
+                      visualRequired={
+                        !!m.result.modelSelectionRequired && visualPreference === 'ask' && !model
+                      }
+                      ready={
+                        !m.result.needsDetails &&
+                        !(m.result.modelSelectionRequired && visualPreference === 'ask' && !model)
+                      }
+                      visuals={
+                        <LessonVisualChoice
+                          required
+                          model={model}
+                          preference={visualPreference}
+                          onModel={chooseModel}
+                          onPreference={(value) => {
+                            chooseModel('');
+                            setVisualPreference(value);
+                          }}
+                          disabled={busy || running}
+                        />
+                      }
+                      onAnswer={async (answer) => {
+                        setMode('plan');
+                        await send(undefined, undefined, {
+                          message: `${answer}\n\nThese answers complete my planning brief. Use reasonable defaults for unspecified details and return a final reviewable plan without further clarification. Keep it in Plan mode; do not create content until I approve.`,
+                          mode: 'plan',
+                        });
+                      }}
+                      onCreate={() => {
+                        setMode('act');
+                        void send(undefined, { taskId: m.taskId! });
+                      }}
+                    />
+                  )}
+                  {m.result?.planId && (
+                    <AgentLessonResult
+                      id={m.result.planId}
+                      proposalTaskId={m.result.proposal ? m.taskId : undefined}
+                      proposalDefinition={m.result.proposal ? m.result.definition : undefined}
+                      illustrations={m.result.illustrations}
+                      onPreview={() => {
+                        previewReturnFocus.current = document.activeElement as HTMLElement;
+                        setPreview({
+                          id: m.result!.planId!,
+                          proposalTaskId: m.result?.proposal ? m.taskId : undefined,
+                          proposalDefinition: m.result?.proposal ? m.result.definition : undefined,
+                          illustrations: m.result?.illustrations,
+                        });
+                        setPreviewOpen(true);
+                        setMobilePreview(true);
+                      }}
+                    />
+                  )}
+                  {m.result?.modelId && !m.result.planId && (
+                    <div className="agent-result">
+                      <Box size={20} />
+                      <Link
+                        href={`/console/learn/library/${m.result.modelId}/annotate?proposal=${m.taskId}`}
+                      >
+                        Review component labels
+                      </Link>
+                    </div>
+                  )}
+                  {m.result?.lessons?.map((l) => (
+                    <div className="agent-result" key={l.id}>
+                      <Link href={`/console/learn/drafts/${l.id}`}>{l.title}</Link>
+                    </div>
+                  ))}
+                  {!m.result?.planId &&
+                    m.result?.illustrations?.map((image) => (
+                      <figure key={image.sourceId} className="agent-result-image">
+                        <img
+                          src={`${API_PUBLIC_BASE}/learning/sources/${image.sourceId}/file`}
+                          alt={`Draft illustration for ${image.title}`}
+                        />
+                        <figcaption>{image.title} · review before sharing</figcaption>
+                      </figure>
+                    ))}
+                  {m.result?.models?.map((l) => (
+                    <div className="agent-result" key={l.id}>
+                      <Link
+                        className="agent-model-result"
+                        href={`/console/learn/library?model=${l.id}`}
+                      >
+                        <LibraryModelPreview
+                          title={l.title}
+                          modelUrl={`${API_PUBLIC_BASE}/learning/library/${l.id}/file`}
+                          src={`${API_PUBLIC_BASE}/learning/library/${l.id}/thumbnail`}
+                        />
+                        {l.title}
+                      </Link>
+                    </div>
+                  ))}
+                </article>
+              ))}
+              <div ref={bottom} />
+            </section>
+          )}
+          {taskId && !thread.data?.tasks?.some((t) => t.id === taskId) && (
+            <div className="agent-status">
+              <AgentActivity
+                steps={task.data?.task.progress ?? []}
+                status={task.data?.task.status ?? 'queued'}
+              />
+            </div>
+          )}
+          {task.data?.task.result?.image &&
+            task.data.task.result.sourceId &&
+            !thread.data?.thread.messages.some(
+              (m) => m.role === 'assistant' && m.taskId === taskId,
+            ) && (
+              <div className="agent-result-image">
+                <img
+                  src={`/api/v1/learning/sources/${task.data.task.result.sourceId}/file`}
+                  alt="AI-generated illustration requiring review"
+                />
+                <p>Generated illustration · review before teaching</p>
+                <Link href="/console/learn/sources">Open in my sources</Link>
+              </div>
+            )}
+          {thread.error && (
+            <p role="alert" className="agent-status agent-error">
+              {thread.error.message}
+            </p>
+          )}
+          {error && (
+            <div role="alert" className="agent-status agent-error">
+              {error}
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Link
+                  className="underline"
+                  href={
+                    model.startsWith('private:')
+                      ? `/console/learn/library?model=${model.slice(8)}`
+                      : model.startsWith('asset:')
+                        ? `/console/learn/create?asset=${model.slice(6)}`
+                        : '/console/learn/create'
+                  }
                 >
-                  <Link2 size={13} />
-                  Attach{sourceIds.length ? ` (${sourceIds.length})` : ''}
-                </button>
-                <ModelPicker value={model} onChange={chooseModel} disabled={busy || running} />
-                <label className="agent-compose-tool">
-                  <select
-                    aria-label="Lesson duration"
-                    value={duration}
-                    onChange={(e) => setDuration(Number(e.target.value))}
+                  {model.startsWith('private:')
+                    ? 'Continue with this model without AI'
+                    : 'Use editable lesson structure'}
+                </Link>
+                {thread.data?.thread.messages.at(-1)?.role === 'user' && (
+                  <button
+                    className="underline"
+                    onClick={() => {
+                      setMessage(thread.data!.thread.messages.at(-1)!.content);
+                      setTaskId('');
+                      setError('');
+                      input.current?.focus();
+                    }}
                   >
-                    {[15, 30, 45, 60, 90, 120].map((n) => (
-                      <option key={n} value={n}>
-                        {n} min
+                    Edit and retry
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {taskId &&
+            !thread.data?.thread.messages.some(
+              (m) => m.role === 'assistant' && m.taskId === taskId,
+            ) && <HarnessApprovals runId={taskId} />}
+          {answering && !running && (
+            <button
+              className="ai-reply-alternative"
+              type="button"
+              onClick={() => {
+                setAnswerInChat(true);
+                requestAnimationFrame(() => input.current?.focus());
+              }}
+            >
+              Reply in chat instead
+            </button>
+          )}
+          <div className="agent-composer-wrap">
+            {(model || sourceIds.length > 0 || planId) && (
+              <div className="agent-attachments" aria-label="Selected material">
+                {model && (
+                  <button type="button" className="agent-pill" onClick={() => chooseModel('')}>
+                    <span className="model-picker-selected-preview">
+                      <LibraryModelPreview
+                        key={model}
+                        src={selectedModel.data?.item.thumbnailUrl?.replace(
+                          '/api/v1',
+                          API_PUBLIC_BASE,
+                        )}
+                        modelUrl={selectedModel.data?.item.modelUrl?.replace(
+                          '/api/v1',
+                          API_PUBLIC_BASE,
+                        )}
+                        title={selectedModel.data?.item.title ?? 'Selected model'}
+                      />
+                    </span>
+                    {selectedModel.data?.item.title ?? 'Selected model'}
+                    <X size={14} aria-label="Remove model" />
+                  </button>
+                )}
+                {!!sourceIds.length && (
+                  <button type="button" className="agent-pill" onClick={() => setAttachments(true)}>
+                    <Link2 size={14} />
+                    {sourceIds.length} sources
+                  </button>
+                )}
+                {planId && (
+                  <button type="button" className="agent-pill" onClick={() => setSettings(true)}>
+                    <BookOpen size={14} />
+                    {lessons.data?.plans.find((p) => p.id === planId)?.title ?? 'Selected lesson'}
+                  </button>
+                )}
+              </div>
+            )}
+            {attachments && (
+              <div id="agent-attachments-panel" className="agent-drawer">
+                <LessonSources
+                  selected={sourceIds}
+                  onChange={(ids) => {
+                    restoredContext.current = threadId;
+                    setSourceIds(ids);
+                  }}
+                />
+                <Link className="mt-3 inline-block text-xs underline" href="/console/learn/library">
+                  Upload a private 3D model in Library
+                </Link>
+              </div>
+            )}
+            {settings && (
+              <div id="agent-settings-panel" className="agent-drawer grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-2 text-xs">
+                  Audience
+                  <input
+                    className="rounded-lg border border-hairline bg-white p-2"
+                    value={audience}
+                    maxLength={200}
+                    onChange={(e) => setAudience(e.target.value)}
+                  />
+                </label>
+                <label className="grid gap-2 text-xs">
+                  Lesson to revise
+                  <select
+                    className="rounded-lg border border-hairline bg-white p-2"
+                    value={planId}
+                    onChange={(e) => setPlanId(e.target.value)}
+                  >
+                    <option value="">Create a new lesson</option>
+                    {lessons.data?.plans.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
                       </option>
                     ))}
                   </select>
                 </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={illustrations}
+                    disabled={busy || running}
+                    onChange={(e) => {
+                      setIllustrations(e.target.checked);
+                      pending.current = null;
+                    }}
+                  />{' '}
+                  Add useful section illustrations
+                </label>
+              </div>
+            )}
+            <form className="agent-composer" onSubmit={(e) => void send(e)}>
+              <div className="agent-composer-mode">
+                <div className="agent-mode-switch" role="group" aria-label="Agent mode">
+                  {(['act', 'plan'] as const).map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={mode === value}
+                      disabled={busy || running}
+                      onClick={() => {
+                        setMode(value);
+                        pending.current = null;
+                      }}
+                    >
+                      {value === 'act' ? 'Act' : 'Plan'}
+                    </button>
+                  ))}
+                </div>
+                <span id="agent-mode-hint">
+                  {mode === 'plan'
+                    ? 'Discuss first. Create when you’re ready.'
+                    : 'Create a private draft.'}
+                </span>
+              </div>
+              <label htmlFor="personal-agent-message" className="sr-only">
+                Message your learning agent
+              </label>
+              <textarea
+                ref={input}
+                rows={1}
+                id="personal-agent-message"
+                value={message}
+                maxLength={4000}
+                onChange={(e) => {
+                  setMessage(e.target.value);
+                  pending.current = null;
+                }}
+                aria-describedby="agent-mode-hint"
+                placeholder={
+                  mode === 'plan'
+                    ? 'What would you like to plan together?'
+                    : 'Describe a lesson or ask a question…'
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void send();
+                  }
+                }}
+              />
+              <LessonVisualChoice
+                required={!!task.data?.task.result?.modelSelectionRequired}
+                model={model}
+                preference={visualPreference}
+                onModel={chooseModel}
+                onPreference={(value) => {
+                  chooseModel('');
+                  setVisualPreference(value);
+                  const url = new URL(location.href);
+                  url.searchParams.set('visualPreference', value);
+                  window.history.replaceState(null, '', url.pathname + url.search);
+                }}
+                disabled={busy || running}
+              />
+              <div className="agent-composer-bar">
+                <div className="agent-compose-tools">
+                  <button
+                    type="button"
+                    className="agent-compose-tool"
+                    aria-expanded={attachments}
+                    aria-controls={attachments ? 'agent-attachments-panel' : undefined}
+                    onClick={() => setAttachments(!attachments)}
+                  >
+                    <Link2 size={13} />
+                    Attach{sourceIds.length ? ` (${sourceIds.length})` : ''}
+                  </button>
+
+                  <label className="agent-compose-tool">
+                    <select
+                      aria-label="Lesson duration"
+                      value={duration}
+                      onChange={(e) => setDuration(Number(e.target.value))}
+                    >
+                      {[15, 30, 45, 60, 90, 120].map((n) => (
+                        <option key={n} value={n}>
+                          {n} min
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="agent-compose-tool"
+                    aria-expanded={settings}
+                    aria-controls={settings ? 'agent-settings-panel' : undefined}
+                    onClick={() => setSettings(!settings)}
+                  >
+                    Lesson settings
+                    <ChevronDown size={11} />
+                  </button>
+                </div>
+                {running ? (
+                  <button
+                    className="agent-send"
+                    type="button"
+                    aria-label={
+                      task.data?.task.kind === 'agent_turn'
+                        ? 'Stop generation'
+                        : 'Generation in progress'
+                    }
+                    disabled={busy || task.data?.task.kind !== 'agent_turn'}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError('');
+                      try {
+                        await apiFetch(`/learning/agent/runs/${taskId}/cancel`, { method: 'POST' });
+                        await task.refetch();
+                        await thread.refetch();
+                      } catch (e) {
+                        setError((e as Error).message);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {task.data?.task.kind === 'agent_turn' ? (
+                      <Square size={16} fill="currentColor" aria-hidden="true" />
+                    ) : (
+                      <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    className="agent-send"
+                    type="submit"
+                    aria-label="Send to personal agent"
+                    disabled={busy || !message.trim()}
+                  >
+                    <ArrowUp size={19} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </form>
+            {!thread.data?.thread.messages.length && (
+              <div className="agent-suggestions">
                 <button
-                  type="button"
-                  className="agent-compose-tool"
-                  aria-expanded={settings}
-                  aria-controls={settings ? 'agent-settings-panel' : undefined}
-                  onClick={() => setSettings(!settings)}
+                  onClick={() =>
+                    setMessage(
+                      'Create a 30-minute lesson about the structure and function of the human heart. Include exploration and quizzes between explanations.',
+                    )
+                  }
                 >
-                  Lesson settings
-                  <ChevronDown size={11} />
+                  Plan an anatomy lesson
+                </button>
+                <button
+                  onClick={() =>
+                    setMessage(
+                      'Help me understand the components of my selected model. Ask me for missing context before making factual claims.',
+                    )
+                  }
+                >
+                  Explore my 3D model
+                </button>
+                <button
+                  onClick={() =>
+                    setMessage('Find my existing lesson plans so I can continue working on one.')
+                  }
+                >
+                  Continue a lesson
                 </button>
               </div>
-              {running ? (
-                <button
-                  className="agent-send"
-                  type="button"
-                  aria-label={
-                    task.data?.task.kind === 'agent_turn'
-                      ? 'Stop generation'
-                      : 'Generation in progress'
-                  }
-                  disabled={busy || task.data?.task.kind !== 'agent_turn'}
-                  onClick={async () => {
-                    setBusy(true);
-                    setError('');
-                    try {
-                      await apiFetch(`/learning/agent/runs/${taskId}/cancel`, { method: 'POST' });
-                      await task.refetch();
-                      await thread.refetch();
-                    } catch (e) {
-                      setError((e as Error).message);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  {task.data?.task.kind === 'agent_turn' ? (
-                    <Square size={16} fill="currentColor" aria-hidden="true" />
-                  ) : (
-                    <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-                  )}
-                </button>
-              ) : (
-                <button
-                  className="agent-send"
-                  type="submit"
-                  aria-label="Send to personal agent"
-                  disabled={busy || !message.trim()}
-                >
-                  <ArrowUp size={19} aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </form>
-          {!thread.data?.thread.messages.length && (
-            <div className="agent-suggestions">
-              <button
-                onClick={() =>
-                  setMessage(
-                    'Create a 30-minute lesson about the structure and function of the human heart. Include exploration and quizzes between explanations.',
-                  )
-                }
-              >
-                Plan an anatomy lesson
-              </button>
-              <button
-                onClick={() =>
-                  setMessage(
-                    'Help me understand the components of my selected model. Ask me for missing context before making factual claims.',
-                  )
-                }
-              >
-                Explore my 3D model
-              </button>
-              <button
-                onClick={() =>
-                  setMessage('Find my existing lesson plans so I can continue working on one.')
-                }
-              >
-                Continue a lesson
-              </button>
-            </div>
-          )}
-          <p className="mt-3 text-center text-xs text-ink-dim">
-            Your work starts private. Review before sharing. Enter to send · Shift + Enter for a new
-            line.
-          </p>
+            )}
+            <p className="mt-3 text-center text-xs text-ink-dim">
+              Private until you share.{' '}
+              <span className="agent-keyboard-hint">
+                Enter to send · Shift + Enter for a new line.
+              </span>
+            </p>
+          </div>
         </div>
+        {preview && previewOpen && (
+          <aside className="ai-studio-preview">
+            <AgentLessonResult
+              key={`${preview.id}:${preview.proposalTaskId ?? ''}`}
+              {...preview}
+              onClose={() => {
+                setPreviewOpen(false);
+                setMobilePreview(false);
+                requestAnimationFrame(() =>
+                  (previewReturnFocus.current ?? input.current)?.focus({ preventScroll: true }),
+                );
+              }}
+            />
+          </aside>
+        )}
       </div>
     </div>
   );

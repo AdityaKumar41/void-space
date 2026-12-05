@@ -172,3 +172,82 @@ describe('global platform authority', () => {
     expect(stale.statusCode).toBe(403);
   });
 });
+it('protects harness governance with central MFA and requires evaluation before canary promotion', async () => {
+  const admin = await account('PlatformAdmin'),
+    moderator = await account('PlatformModerator'),
+    recordIds: string[] = [];
+  const call = (cookie: string, path: string, payload?: unknown) =>
+    context.app.inject({
+      method: payload === undefined ? 'GET' : 'POST',
+      url: '/api/v1/platform/harness' + path,
+      headers: { cookie, 'content-type': 'application/json' },
+      ...(payload === undefined ? {} : { payload: JSON.stringify(payload) }),
+    });
+  expect((await call(admin.cookie, '')).statusCode).toBe(403);
+  const elevated = await elevate(admin),
+    mod = await elevate(moderator);
+  expect((await call(mod.cookie, '')).statusCode).toBe(403);
+  const overview = await call(elevated.cookie, '');
+  expect(overview.statusCode, overview.body).toBe(200);
+  expect(overview.body).not.toContain('sk-strata-');
+  const user = await withPlatform((db) =>
+    db.user.findUniqueOrThrow({ where: { id: admin.userId } }),
+  );
+  try {
+    const candidate = (
+      await call(elevated.cookie, '/candidates', {
+        guidance: 'Use explicit supplied passage citations and admit missing evidence.',
+        hypothesis: 'Explicit grounding reminders improve evidence-limited responses.',
+        targetMetric: 'passRate',
+      })
+    ).json().record;
+    recordIds.push(candidate.id);
+    const dataset = (
+      await call(elevated.cookie, '/datasets', { title: 'Synthetic harness test dataset' })
+    ).json().record;
+    recordIds.push(dataset.id);
+    const queued = await call(elevated.cookie, '/evaluations', {
+      candidateId: candidate.id,
+      datasetId: dataset.id,
+      authorizeBudget: true,
+    });
+    expect(queued.statusCode, queued.body).toBe(200);
+    const evaluation = queued.json().evaluation;
+    recordIds.push(evaluation.id);
+    expect(
+      (await call(elevated.cookie, '/releases', { evaluationId: evaluation.id, mode: 'canary' }))
+        .statusCode,
+    ).toBe(409);
+    await withPlatform((db) =>
+      db.harnessGovernance.update({
+        where: { id: evaluation.id },
+        data: { status: 'passed', payload: { ...evaluation.payload, baselineReleaseId: null } },
+      }),
+    );
+    expect(
+      (await call(elevated.cookie, '/releases', { evaluationId: evaluation.id, mode: 'promote' }))
+        .statusCode,
+    ).toBe(409);
+    const canary = await call(elevated.cookie, '/releases', {
+      evaluationId: evaluation.id,
+      mode: 'canary',
+    });
+    expect(canary.statusCode, canary.body).toBe(200);
+    recordIds.push(canary.json().release.id);
+    const promotion = await call(elevated.cookie, '/releases', {
+      evaluationId: evaluation.id,
+      mode: 'promote',
+    });
+    expect(promotion.statusCode, promotion.body).toBe(200);
+    recordIds.push(promotion.json().release.id);
+  } finally {
+    const { withTenant } = await import('@void-space/db');
+    await withTenant(user.tenantId, async (db) => {
+      await db.learningAgentRun.deleteMany({ where: { id: { in: recordIds } } });
+      await db.learningTask.deleteMany({ where: { id: { in: recordIds } } });
+    });
+    await withPlatform((db) =>
+      db.harnessGovernance.deleteMany({ where: { id: { in: recordIds } } }),
+    );
+  }
+});

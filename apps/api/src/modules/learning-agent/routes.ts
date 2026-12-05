@@ -288,6 +288,10 @@ export async function learningAgentRoutes(
     requirePrivateAuthor(p);
     const input = z
       .object({
+        mode: z.enum(['plan', 'act']).default('act'),
+        visualPreference: z.enum(['ask', 'model', 'illustrations', 'none']).default('ask'),
+        illustrations: z.enum(['auto', 'off']).default('auto'),
+        approvedPlanTaskId: uuid.optional(),
         eventKey: uuid,
         revision: z.number().int().min(0),
         message: z.string().trim().min(1).max(4000),
@@ -370,7 +374,11 @@ export async function learningAgentRoutes(
     if (contextPlanId && !plan) throw new NotFoundError('Lesson draft');
     const selected = plan?.definition as
       { sourceIds?: string[]; privateModelId?: string; assetId?: string } | undefined;
-    if (!input.privateModelId && !input.assetId) {
+    if (
+      !input.privateModelId &&
+      !input.assetId &&
+      !['illustrations', 'none'].includes(input.visualPreference)
+    ) {
       if (selected?.privateModelId)
         model = await withTenant(p.tenantId, (db) =>
           db.learningSource.findFirst({
@@ -397,6 +405,28 @@ export async function learningAgentRoutes(
         'Choose at most 20 sources across your attachments, annotations and lesson.',
       );
 
+    let approvedPlan: unknown;
+    if (input.approvedPlanTaskId) {
+      if (input.mode !== 'act') throw new ValidationError('Start a reviewed plan in Act mode.');
+      const proposal = await withTenant(p.tenantId, (db) =>
+        db.learningTask.findFirst({
+          where: {
+            id: input.approvedPlanTaskId,
+            ownerId: p.userId,
+            kind: 'agent_turn',
+            status: 'completed',
+          },
+        }),
+      );
+      const saved = proposal?.result as { planning?: boolean; proposal?: unknown } | undefined;
+      if (
+        !saved?.planning ||
+        !saved.proposal ||
+        (proposal!.input as { threadId?: string }).threadId !== id
+      )
+        throw new NotFoundError('Your reviewed plan');
+      approvedPlan = saved.proposal;
+    }
     const task = await enqueueLearningTask(
       env,
       producer,
@@ -406,6 +436,7 @@ export async function learningAgentRoutes(
         threadId: id,
         context: {
           ...input,
+          ...(approvedPlan ? { approvedPlan } : {}),
           sourceIds: selectedSources,
           ...(model ? { privateModelId: model.id } : {}),
           asset: asset
@@ -438,7 +469,7 @@ export async function learningAgentRoutes(
             where: {
               ownerId: p.userId,
               kind: 'agent_turn',
-              status: { in: ['queued', 'active'] },
+              status: { in: ['queued', 'active', 'awaiting_approval'] },
               input: { path: ['threadId'], equals: id },
             },
           })

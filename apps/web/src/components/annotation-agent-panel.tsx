@@ -1,4 +1,6 @@
 'use client';
+import { AiWorkCenter } from './ai-work-center';
+import { HarnessApprovals } from './harness-approvals';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowUp, Square, Sparkles } from 'lucide-react';
@@ -181,6 +183,7 @@ export function AnnotationAgentPanel({
   return (
     <section className="annotation-agent" aria-label="Model AI assistant">
       <header>
+        <AiWorkCenter />
         <Sparkles size={17} />
         <div>
           <h3>Work with AI</h3>
@@ -255,6 +258,7 @@ export function AnnotationAgentPanel({
             {error || task.data?.task.error || conversation.error?.message || task.error?.message}
           </p>
         )}
+        {taskId && <HarnessApprovals runId={taskId} />}
       </div>
       <form
         onSubmit={(e) => {

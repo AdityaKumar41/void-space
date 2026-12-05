@@ -14,12 +14,20 @@ export async function learningRunRoutes(app: FastifyInstance) {
     return withTenant(p.tenantId, async (db) => {
       await db.$queryRaw`SELECT id FROM learning_tasks WHERE id=${id}::uuid FOR UPDATE`;
       const task = await db.learningTask.findFirst({
-        where: { id, ownerId: p.userId, kind: 'agent_turn' },
+        where: { id, ownerId: p.userId },
       });
       if (!task) throw new NotFoundError('Agent run');
       if (['completed', 'failed', 'cancelled'].includes(task.status))
         return { status: task.status };
       await db.learningTask.update({ where: { id }, data: { status: 'cancelled', error: null } });
+      await db.harnessStep.updateMany({
+        where: { runId: id, ownerId: p.userId, status: { not: 'succeeded' } },
+        data: { status: 'cancelled', leaseToken: null, leaseUntil: null },
+      });
+      await db.harnessOutbox.updateMany({
+        where: { runId: id, ownerId: p.userId, status: { in: ['pending', 'dispatching'] } },
+        data: { status: 'cancelled' },
+      });
       await db.job.updateMany({
         where: { id },
         data: { status: 'completed', result: { cancelled: true }, finishedAt: new Date() },

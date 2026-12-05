@@ -263,10 +263,10 @@
   flex: none;
 }
 .agent-room.is-start .agent-hero h2 {
-  font-size: clamp(30px, 3.4vw, 46px);
+  font-size: clamp(26px, 2.5vw, 36px);
   line-height: 1.24;
-  margin-top: 13px;
-  letter-spacing: -1.8px;
+  margin-top: 0;
+  letter-spacing: -1px;
   font-weight: 600;
 }
 .agent-room.is-start .agent-hero p {
@@ -357,10 +357,10 @@
     width: 100%;
   }
   .agent-room.is-start .agent-hero {
-    padding-top: 8px;
+    padding: 12px 0 20px;
   }
   .agent-room.is-start .agent-hero h2 {
-    font-size: 33px;
+    font-size: 24px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -424,20 +424,33 @@
   }
   .agent-room-actions {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
   }
   .agent-room-actions .agent-pill {
     width: 100%;
-    font-size: 13px;
-    gap: 8px;
-    padding-inline: 12px;
+    font-size: 11px;
+    gap: 4px;
+    padding-inline: 4px;
+    flex-direction: column;
+    border-color: transparent;
+    background: transparent;
+    color: var(--vs-fg-dim);
+    min-height: 48px;
+  }
+  .agent-room-actions .agent-pill:hover {
+    background: var(--vs-bg, #f4f4f5);
+  }
+  .agent-workspace .agent-room-actions .agent-pill.primary {
+    background: transparent;
+    border-color: transparent;
+    color: var(--vs-fg);
   }
   .agent-room-heading {
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: 8px;
   }
 }
 .source-workspace-toolbar {
@@ -732,12 +745,9 @@
 
 /* Composer height follows the draft, consistently before and after sending. */
 .agent-workspace .agent-composer textarea:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-.agent-composer:focus-within {
-  border-color: #91949c;
-  box-shadow: 0 0 0 2px #6c707912;
+  outline: 2px solid var(--vs-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .agent-room .agent-composer {
   padding: 8px 12px;
@@ -753,9 +763,9 @@
   resize: none;
 }
 .agent-room .agent-send {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
   border-radius: 50%;
   padding: 0;
   flex-shrink: 0;
@@ -962,6 +972,11 @@
   outline: none;
   background: transparent;
   font-size: 16px;
+}
+.model-picker-search:focus-within,
+.agent-side-search:focus-within {
+  outline: 2px solid var(--vs-fg);
+  outline-offset: 2px;
 }
 .model-picker-tabs {
   display: flex;
@@ -1978,7 +1993,7 @@
     :where(button, select, input:not([type='checkbox']):not([type='radio']):not([type='file'])) {
     min-height: 44px;
   }
-  .agent-topbar-actions a,
+  .agent-topbar-actions > a,
   .agent-mobile-menu,
   .agent-person > button,
   .agent-send {

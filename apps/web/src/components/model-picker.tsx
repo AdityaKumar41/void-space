@@ -19,10 +19,12 @@ export function ModelPicker({
   value,
   onChange,
   disabled = false,
+  label = 'Choose a model for the agent',
 }: {
   value: string;
   onChange: (reference: string) => void;
   disabled?: boolean;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false),
     [source, setSource] = useState<'private' | 'workspace'>('private'),
@@ -69,7 +71,7 @@ export function ModelPicker({
       <button
         className="agent-compose-tool model-picker-trigger"
         type="button"
-        aria-label="Choose a model for the agent"
+        aria-label={label}
         aria-haspopup="dialog"
         disabled={disabled}
         onClick={() => setOpen(true)}

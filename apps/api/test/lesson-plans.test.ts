@@ -371,3 +371,37 @@ describe('asset-led lesson releases, access and personal study', () => {
     ).toBe(404);
   });
 });
+
+describe('section model choices', () => {
+  it('round-trips different Sketchfab models and keeps private model ownership checks', async () => {
+    const made = await call('POST', '/learning/lesson-plans/examples/geometry', {});
+    expect(made.statusCode, made.body).toBe(201);
+    const pid = made.json().plan.id;
+    plans.push(pid);
+    const draft = (await call('GET', `/learning/lesson-plans/${pid}`)).json().plan;
+    const updated = draft.definition;
+    updated.sections[0].visual = { kind: 'sketchfab', uid: 'a'.repeat(32), title: 'Whole heart' };
+    updated.sections[1].visual = {
+      kind: 'sketchfab',
+      uid: 'b'.repeat(32),
+      title: 'Heart interior',
+    };
+    const saved = await call('PATCH', `/learning/lesson-plans/${pid}`, {
+      revision: draft.revision,
+      definition: updated,
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    const read = (await call('GET', `/learning/lesson-plans/${pid}`)).json().plan;
+    expect(read.definition.sections[1].visual.title).toBe('Heart interior');
+    read.definition.sections[0].visual = {
+      kind: 'private',
+      sourceId: randomUUID(),
+      title: 'Not owned',
+    };
+    const denied = await call('PATCH', `/learning/lesson-plans/${pid}`, {
+      revision: read.revision,
+      definition: read.definition,
+    });
+    expect(denied.statusCode, denied.body).toBe(400);
+  });
+});

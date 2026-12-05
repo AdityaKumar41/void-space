@@ -9,3 +9,9 @@ export * from './dto';
 export * from './contracts';
 export * from './sketchfab';
 export * from './lesson-license';
+
+export * from './harness';
+export * from './harness-evaluation';
+export * from './lesson-workflow';
+
+export * from './lesson-visual';

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateText, isTextAiConfigured, textProviders, textAiEnvSchema } from '../src/text';
+import {
+  generateText,
+  isTextAiConfigured,
+  textProviders,
+  textAiEnvSchema,
+  visionAiConfig,
+} from '../src/text';
 const config = {
   AI_TEXT_BASE_URL: 'https://qwen.example/api/generate',
   AI_TEXT_MODEL: 'qwen2.5-coder:32b',
@@ -187,7 +193,7 @@ describe('Text provider routing', () => {
 });
 
 describe('Explicit free OpenRouter deployment', () => {
-  it('prefers the configured router without waiting for the unavailable local host', () => {
+  it('keeps self-hosted inference first despite a legacy router preference', () => {
     expect(
       textProviders({
         ...config,
@@ -195,7 +201,7 @@ describe('Explicit free OpenRouter deployment', () => {
         OPENROUTER_MODEL: 'openrouter/free',
         OPENROUTER_PREFERRED: true,
       })[0],
-    ).toMatchObject({ name: 'openrouter', model: 'openrouter/free' });
+    ).toMatchObject({ name: 'compatible', model: 'qwen2.5-coder:32b' });
   });
   it('refuses paid model selection when free-only is enabled', () => {
     expect(() =>
@@ -376,4 +382,161 @@ it('bounds schema repair and exposes a safe recovery message', async () => {
     expect(JSON.stringify(error)).not.toContain('private source text');
   }
   expect(f).toHaveBeenCalledTimes(2);
+});
+
+describe('Self-hosted primary and capability-specific fallback', () => {
+  it('never calls OpenRouter when the configured primary succeeds', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(chat('Primary answer'));
+    await generateText(
+      {
+        ...config,
+        AI_TEXT_BASE_URL: 'https://local.example/v1',
+        OPENROUTER_API_KEY: 'fallback-key',
+        OPENROUTER_MODEL: 'openrouter/free',
+        OPENROUTER_PREFERRED: true,
+      },
+      request,
+      f,
+    );
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls[0]![0]).toBe('https://local.example/v1/chat/completions');
+  });
+  it('resolves an explicitly native Ollama host to its generate endpoint', () => {
+    expect(
+      textProviders({
+        ...config,
+        AI_TEXT_BASE_URL: 'http://localhost:11434',
+        AI_TEXT_PROTOCOL: 'ollama',
+      })[0]!.url,
+    ).toBe('http://localhost:11434/api/generate');
+  });
+  it('uses separate vision primary credentials and an explicitly multimodal fallback', async () => {
+    const c = visionAiConfig({
+      AI_TEXT_BASE_URL: 'https://text.example/v1',
+      AI_TEXT_MODEL: 'text-only',
+      AI_TEXT_FALLBACK_MODEL: 'also-text-only',
+      AI_VISION_BASE_URL: 'https://vision.example/v1',
+      AI_VISION_MODEL: 'local-vision',
+      AI_VISION_API_KEY: 'vision-key',
+      OPENROUTER_MODEL: 'text-fallback',
+      OPENROUTER_VISION_MODEL: 'vision:free',
+      OPENROUTER_API_KEY: 'fallback-key',
+    })!;
+    expect(textProviders(c).map((p) => p.model)).toEqual(['local-vision', 'vision:free']);
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(chat('Vision fallback'));
+    await generateText(c, { ...request, images: ['data:image/png;base64,YQ=='] }, f);
+    expect(f.mock.calls[0]![1]!.headers).toMatchObject({ authorization: 'Bearer vision-key' });
+    expect(f.mock.calls[1]![1]!.headers).toMatchObject({ authorization: 'Bearer fallback-key' });
+  });
+  it('does not assume the ordinary text fallback supports images', () => {
+    expect(visionAiConfig({ OPENROUTER_API_KEY: 'key', OPENROUTER_MODEL: 'text-only' })).toBeNull();
+    expect(() => visionAiConfig({ AI_VISION_BASE_URL: 'https://vision.example' })).toThrow('both');
+  });
+  it('rejects tool calls that were not offered by the caller', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  id: 'call-1',
+                  type: 'function',
+                  function: { name: 'publish_lesson', arguments: '{}' },
+                },
+              ],
+            },
+            finish_reason: 'tool_calls',
+          },
+        ],
+      }),
+    );
+    await expect(
+      generateText({ ...config, AI_TEXT_BASE_URL: 'https://local.example/v1' }, request, f),
+    ).rejects.toThrow('valid response');
+  });
+});
+
+describe('Self-hosted reasoning headroom', () => {
+  it('adds opt-in headroom to native and compatible completions', async () => {
+    for (const protocol of ['ollama', 'openai'] as const) {
+      const f = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          protocol === 'ollama' ? Response.json({ response: 'Ready', done: true }) : chat('Ready'),
+        );
+      await generateText(
+        {
+          AI_TEXT_BASE_URL:
+            protocol === 'ollama'
+              ? 'http://localhost:11434/api/generate'
+              : 'https://local.example/v1',
+          AI_TEXT_MODEL: 'reasoning-model',
+          AI_TEXT_PROTOCOL: protocol,
+          AI_TEXT_REASONING_TOKEN_ALLOWANCE: 2048,
+        },
+        { ...request, maxTokens: 512 },
+        f,
+      );
+      const payload = JSON.parse(String(f.mock.calls[0]![1]!.body));
+      expect(payload.max_tokens).toBe(2560);
+      if (protocol === 'ollama') expect(payload.options.num_predict).toBe(2560);
+    }
+  });
+  it('keeps the explicit cloud fallback at its requested token budget', async () => {
+    const f = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(chat('Fallback'));
+    await generateText(
+      {
+        AI_TEXT_BASE_URL: 'https://local.example/v1',
+        AI_TEXT_MODEL: 'local',
+        AI_TEXT_REASONING_TOKEN_ALLOWANCE: 4096,
+        OPENROUTER_API_KEY: 'fallback-key',
+        OPENROUTER_MODEL: 'openrouter/free',
+      },
+      { ...request, maxTokens: 100 },
+      f,
+    );
+    expect(JSON.parse(String(f.mock.calls[0]![1]!.body)).max_tokens).toBe(4196);
+    expect(JSON.parse(String(f.mock.calls[1]![1]!.body)).max_tokens).toBe(100);
+  });
+  it('classifies gateway truncation without retaining its private error text', async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json(
+        {
+          error: {
+            code: 'structured_output_failed',
+            message: 'structured output was incomplete (finish_reason=length); PRIVATE-MARKER',
+          },
+        },
+        { status: 502 },
+      ),
+    );
+    try {
+      await generateText(
+        { AI_TEXT_BASE_URL: 'https://local.example/v1', AI_TEXT_MODEL: 'local' },
+        request,
+        f,
+      );
+      throw Error('Expected rejection');
+    } catch (error) {
+      expect(error).toMatchObject({
+        failures: [{ provider: 'compatible', reason: 'Truncated generation' }],
+      });
+      expect(JSON.stringify(error)).not.toContain('PRIVATE-MARKER');
+    }
+  });
+  it('rejects unbounded or negative reasoning allowances', () => {
+    expect(textAiEnvSchema.parse({}).AI_TEXT_REASONING_TOKEN_ALLOWANCE).toBe(0);
+    for (const allowance of ['-1', '16385', '1.5'])
+      expect(
+        textAiEnvSchema.safeParse({ AI_TEXT_REASONING_TOKEN_ALLOWANCE: allowance }).success,
+      ).toBe(false);
+  });
 });

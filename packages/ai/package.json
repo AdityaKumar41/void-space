@@ -6,7 +6,10 @@
   "description": "Shared server-side text generation for Void Space learning and asset enrichment.",
   "exports": {
     ".": "./src/text.ts",
-    "./text": "./src/text.ts"
+    "./text": "./src/text.ts",
+    "./governance": "./src/governance.ts",
+    "./mentor": "./src/mentor.ts",
+    "./retrieval": "./src/retrieval.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

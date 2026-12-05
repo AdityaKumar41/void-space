@@ -204,11 +204,19 @@ export function SketchfabWorkbench({
     setBusy(true);
     setError('');
     try {
-      const result = await apiFetch<{ answer: string; mode: string }>('/tools/sketchfab/mentor', {
-        method: 'POST',
-        body: { uid: model.uid, question },
-      });
-      setAnswer(result.answer);
+      const result = await apiFetch<{ answer: string; mode: string; approvalRequired?: boolean }>(
+        '/tools/sketchfab/mentor',
+        {
+          method: 'POST',
+          body: { uid: model.uid, question },
+        },
+      );
+      setAnswer(
+        result.answer +
+          (result.approvalRequired
+            ? '\n\nReview the generation approval above. The completed AI answer will appear in your generation results.'
+            : ''),
+      );
       setAnswerMode(
         result.mode === 'ai' ? 'AI exploration guide · metadata only' : 'Reference guide',
       );

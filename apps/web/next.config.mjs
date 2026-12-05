@@ -5,6 +5,8 @@ const nextConfig = {
   // Isolated verification builds must not overwrite a running dev server's output.
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   reactStrictMode: true,
+  // Keep the development launcher off full-screen learning and presentation controls.
+  devIndicators: false,
   // Workspace packages ship TypeScript source (see README "package strategy"),
   // so Next compiles them alongside the app.
   transpilePackages: ['@void-space/types'],
@@ -75,7 +77,6 @@ const nextConfig = {
       { source: '/api/:path*', destination: `${API_INTERNAL_URL}/api/:path*` },
     ];
   },
-
 };
 
 export default nextConfig;
