@@ -26,6 +26,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await withTenant(tenant, async (db) => {
     await db.learningSourceCollection.deleteMany({ where: { id: { in: collections } } });
+    await db.learningAgentRun.deleteMany({ where: { id: { in: taskIds } } });
     await db.learningTask.deleteMany({ where: { id: { in: taskIds } } });
     await db.learningSource.deleteMany({ where: { id: { in: sourceIds } } });
   });
@@ -192,4 +193,121 @@ describe('private learning harness', () => {
         .statusCode,
     ).toBe(404);
   });
+});
+it('prepares v2 image approval before queueing and refuses another owner or tenant admin', async () => {
+  const { vi } = await import('vitest');
+  vi.stubEnv('LEARNING_HARNESS_VERSION', '2');
+  const enabled = ctx.env.AI_IMAGE_ENABLED;
+  ctx.env.AI_IMAGE_ENABLED = true;
+  try {
+    const response = await call('POST', '/learning/agent/images', {
+      prompt: 'A simple blue cube illustration',
+    });
+    expect(response.statusCode, response.body).toBe(202);
+    const task = response.json().task;
+    taskIds.push(task.id);
+    expect(task.status).toBe('awaiting_approval');
+    const run = (await call('GET', `/learning/agent/runs/${task.id}`)).json();
+    expect(run.workflowVersion).toBe(2);
+    const step = run.steps[0];
+    expect(
+      (await call('GET', `/learning/agent/runs/${task.id}`, undefined, other)).statusCode,
+    ).toBe(404);
+    const decision = {
+      decision: 'approve',
+      revision: step.revision,
+      manifestHash: step.manifestHash,
+      requestKey: randomUUID(),
+    };
+    expect(
+      (
+        await call(
+          'POST',
+          `/learning/agent/runs/${task.id}/steps/${step.id}/approval`,
+          decision,
+          other,
+        )
+      ).statusCode,
+    ).toBe(409);
+    const accepted = await call(
+      'POST',
+      `/learning/agent/runs/${task.id}/steps/${step.id}/approval`,
+      decision,
+    );
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect(
+      (
+        await call('POST', `/learning/agent/runs/${task.id}/steps/${step.id}/approval`, decision)
+      ).json().duplicate,
+    ).toBe(true);
+    expect(
+      await withTenant(tenant, (db) => db.harnessOutbox.count({ where: { runId: task.id } })),
+    ).toBe(1);
+    expect((await call('POST', `/learning/agent/runs/${task.id}/cancel`)).statusCode).toBe(200);
+    expect((await call('GET', '/platform/harness')).statusCode).toBe(403);
+  } finally {
+    ctx.env.AI_IMAGE_ENABLED = enabled;
+    vi.unstubAllEnvs();
+  }
+});
+it('persists Plan and Act choices and refuses a plan from a different owner', async () => {
+  const threads: string[] = [];
+  try {
+    const thread = (
+      await call('POST', '/learning/agent/threads', { title: 'Workflow mode verification' })
+    ).json().thread;
+    threads.push(thread.id);
+    const foreignOwner = (await call('GET', '/auth/me', undefined, other)).json().user.id,
+      foreignTaskId = randomUUID();
+    taskIds.push(foreignTaskId);
+    await withTenant(tenant, (db) =>
+      db.learningTask.create({
+        data: {
+          id: foreignTaskId,
+          tenantId: tenant,
+          ownerId: foreignOwner,
+          kind: 'agent_turn',
+          status: 'completed',
+          input: { threadId: thread.id },
+          result: {
+            planning: true,
+            proposal: {
+              message: 'Proposed circuits lesson',
+              action: 'create_lesson',
+              topic: 'Circuits',
+            },
+          },
+        },
+      }),
+    );
+    const missing = await call('POST', `/learning/agent/threads/${thread.id}/messages`, {
+      eventKey: randomUUID(),
+      revision: thread.revision,
+      message: 'Create a reviewed lesson',
+      mode: 'act',
+      visualPreference: 'none',
+      approvedPlanTaskId: foreignTaskId,
+    });
+    expect(missing.statusCode).toBe(404);
+    const planned = await call('POST', `/learning/agent/threads/${thread.id}/messages`, {
+      eventKey: randomUUID(),
+      revision: thread.revision,
+      message: 'Plan a lesson about circuits',
+      mode: 'plan',
+      visualPreference: 'ask',
+      illustrations: 'auto',
+    });
+    expect(planned.statusCode, planned.body).toBe(202);
+    taskIds.push(planned.json().taskId);
+    const task = await withTenant(tenant, (db) =>
+      db.learningTask.findUniqueOrThrow({ where: { id: planned.json().taskId } }),
+    );
+    expect(
+      (task.input as { context: { mode: string; visualPreference: string } }).context,
+    ).toMatchObject({ mode: 'plan', visualPreference: 'ask' });
+  } finally {
+    await withTenant(tenant, (db) =>
+      db.learningThread.deleteMany({ where: { id: { in: threads } } }),
+    );
+  }
 });

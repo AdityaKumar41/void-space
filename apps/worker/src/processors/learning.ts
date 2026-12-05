@@ -1,9 +1,15 @@
+import { withGenerationScope } from '@void-space/ai/governance';
+import { evaluateHarness, proposeHarnessCandidate } from '../learning/evaluation';
+import { answerLessonQuestion } from '@void-space/ai/mentor';
+import { executeHarnessStep, governedCheckpoint } from '../learning/harness';
+import { HarnessPause } from '@void-space/db';
 import { textAiFailureMessage, type TextAiConfig } from '@void-space/ai/text';
 import {
   isLearningStoragePath,
   learningStorageRoot,
   readLearningFile,
   withTenant,
+  withPlatform,
   writeLearningFile,
   type Prisma,
 } from '@void-space/db';
@@ -74,7 +80,7 @@ export function createLearningProcessor({
   stagingDir: string;
   checkpoint?: Checkpoint;
 }) {
-  return async (job: Job<{ tenantId: string; taskId: string }>) => {
+  const processJob = async (job: Job<{ tenantId: string; taskId: string }>) => {
     const { tenantId, taskId } = job.data;
     const ctx = createJobContext({
       jobId: String(job.id),
@@ -105,14 +111,38 @@ export function createLearningProcessor({
           data: { status: 'active', error: null },
         }),
       );
+      const run = await withTenant(tenantId, (db) =>
+        db.learningAgentRun.findUnique({ where: { id: taskId } }),
+      );
+      const v2 = run?.workflowVersion === 2;
+      if (v2 && process.env.LEARNING_HARNESS_VERSION !== '2') throw new HarnessPause();
+      const execute = async (kind: string, action: () => Promise<Record<string, unknown>>) =>
+        v2
+          ? executeHarnessStep(tenantId, task.ownerId, taskId, 'content', kind, task.input, action)
+          : action();
       let result: Record<string, unknown>;
-      if (task.kind === 'plan_annotate') {
-        result = await generateLessonAnnotationsTask(
-          tenantId,
-          taskId,
-          task.ownerId,
-          task.input,
-          textAi,
+      if (task.kind === 'harness_proposal') {
+        result = await proposeHarnessCandidate(tenantId, task.ownerId, taskId);
+      } else if (task.kind === 'harness_evaluation') {
+        result = await evaluateHarness(tenantId, task.ownerId, taskId);
+      } else if (task.kind === 'mentor_answer') {
+        const input = z
+          .object({
+            context: z.object({
+              title: z.string().optional(),
+              summary: z.string(),
+              narration: z.string(),
+              outline: z.array(z.string()),
+            }),
+            question: z.string().min(2).max(1500),
+          })
+          .parse(task.input);
+        result = await execute(task.kind, () =>
+          answerLessonQuestion(input.context, input.question, textAi),
+        );
+      } else if (task.kind === 'plan_annotate') {
+        result = await execute(task.kind, () =>
+          generateLessonAnnotationsTask(tenantId, taskId, task.ownerId, task.input, textAi),
         );
       } else if (task.kind === 'agent_turn') {
         result = await processLearningAgent(
@@ -121,7 +151,7 @@ export function createLearningProcessor({
           task.ownerId,
           task.input,
           textAi,
-          checkpoint,
+          v2 ? governedCheckpoint(tenantId, task.ownerId, taskId, checkpoint) : checkpoint,
         );
       } else if (task.kind === 'image_generate') {
         const input = z
@@ -130,9 +160,20 @@ export function createLearningProcessor({
             title: z.string().max(200).optional(),
           })
           .parse(task.input);
-        result = await generateLearningImage(tenantId, taskId, task.ownerId, input, stagingDir);
+        result = await execute(task.kind, () =>
+          generateLearningImage(tenantId, taskId, task.ownerId, input, stagingDir),
+        );
       } else if (task.kind === 'plan_generate') {
-        result = await generateLessonPlanTask(tenantId, taskId, task.ownerId, task.input, textAi);
+        result = await execute(task.kind, () =>
+          generateLessonPlanTask(
+            tenantId,
+            taskId,
+            task.ownerId,
+            task.input,
+            textAi,
+            v2 && !(task.input && typeof task.input === 'object' && 'definition' in task.input),
+          ),
+        );
       } else if (task.kind === 'plan_export') {
         result = await exportLessonPlanTask(tenantId, taskId, task.ownerId, task.input, stagingDir);
       } else if (task.kind === 'extract') {
@@ -209,7 +250,45 @@ export function createLearningProcessor({
       await ctx.succeed(result);
       return result;
     } catch (error) {
+      if (error instanceof HarnessPause) {
+        if (
+          error.status === 'queued' &&
+          trackedTask &&
+          ['agent_turn', 'harness_evaluation', 'harness_proposal'].includes(trackedTask.kind)
+        )
+          await withTenant(tenantId, async (db) => {
+            if (!(await db.harnessStep.count({ where: { runId: taskId, status: 'approved' } })))
+              await db.harnessOutbox.create({
+                data: {
+                  tenantId,
+                  ownerId: trackedTask!.ownerId,
+                  runId: taskId,
+                  operationKey: `resume-${taskId}-${crypto.randomUUID()}`,
+                  availableAt: new Date(Date.now() + 3000),
+                },
+              });
+          });
+        await withTenant(tenantId, (db) =>
+          db.learningTask.updateMany({
+            where: { id: taskId, status: { not: 'cancelled' } },
+            data: { status: error.status, error: error.status === 'failed' ? error.message : null },
+          }),
+        );
+        await ctx.succeed({ paused: true, status: error.status });
+        return { paused: true, status: error.status };
+      }
       const terminal = isTerminalFailure(error, ctx);
+      if (
+        terminal &&
+        trackedTask &&
+        ['harness_proposal', 'harness_evaluation'].includes(trackedTask.kind)
+      )
+        await withPlatform((db) =>
+          db.harnessGovernance.updateMany({
+            where: { id: taskId, status: 'queued' },
+            data: { status: 'failed' },
+          }),
+        );
       const message = textAiFailureMessage(error);
       let cancelled = false;
       await withTenant(tenantId, async (db) => {
@@ -248,5 +327,17 @@ export function createLearningProcessor({
       await ctx.fail(new Error(message), terminal);
       throw error;
     }
+  };
+  return async (job: Job<{ tenantId: string; taskId: string }>) => {
+    const run = await withTenant(job.data.tenantId, (db) =>
+      db.learningAgentRun.findUnique({ where: { id: job.data.taskId } }),
+    );
+    // Accepted v1 runs keep their original execution contract during the migration.
+    if (run?.workflowVersion === 1 && process.env.LEARNING_HARNESS_VERSION === '2')
+      return withGenerationScope(
+        { mode: 'legacy', reserve: async () => '', finish: async () => {} },
+        () => processJob(job),
+      );
+    return processJob(job);
   };
 }

@@ -1,3 +1,4 @@
+import { harnessGovernanceRoutes } from './harness';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { withPlatform, type Prisma } from '@void-space/db';
@@ -60,6 +61,7 @@ export async function platformRoutes(app: FastifyInstance, { env }: { env: ApiEn
     )
       throw new ForbiddenError('Platform changes must come from an allowed application origin');
   });
+  await harnessGovernanceRoutes(app);
   const secrets = sealedCookie(env.JWT_REFRESH_SECRET, 'platform-mfa');
   const cookie = {
     httpOnly: true,

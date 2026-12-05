@@ -40,7 +40,7 @@ export async function lessonAsset(
   if (!external?.currentVersion?.ipfsCid) throw new NotFoundError('Available model');
   return external;
 }
-export async function validatePlan(p: AuthPrincipal, plan: LessonPlan) {
+export async function validatePlan(p: AuthPrincipal, plan: LessonPlan, publication = false) {
   const asset = plan.assetId ? await lessonAsset(p, plan.assetId) : null;
   const privateModel = plan.privateModelId
     ? await withTenant(p.tenantId, (db) =>
@@ -60,6 +60,42 @@ export async function validatePlan(p: AuthPrincipal, plan: LessonPlan) {
     throw new ValidationError(
       'The selected model version changed. Re-select and review it before publishing.',
     );
+  for (const section of plan.sections) {
+    const visual = section.visual;
+    if (
+      visual &&
+      section.activity?.steps.some((step) => ['identify', 'operate'].includes(step.kind))
+    )
+      throw new ValidationError(
+        'Model-part questions must keep their original model and reviewed pins.',
+      );
+    if (visual?.kind === 'private') {
+      const source = await withTenant(p.tenantId, (db) =>
+        db.learningSource.findFirst({
+          where: {
+            id: visual.sourceId,
+            ownerId: p.userId,
+            status: 'ready',
+            mime: 'model/gltf-binary',
+          },
+        }),
+      );
+      if (!source) throw new ValidationError('Choose your own ready model for this section.');
+    }
+    if (visual?.kind === 'asset') {
+      const model = await lessonAsset(p, visual.assetId);
+      const version = model.currentVersion;
+      if (
+        !version ||
+        version.id !== visual.media.versionId ||
+        version.ipfsCid !== visual.media.cid ||
+        version.format !== visual.media.format
+      )
+        throw new ValidationError(
+          'This section model changed. Select its current reviewed version again.',
+        );
+    }
+  }
   const refs = [
     ...plan.sections.flatMap((s) => s.sourceRefs),
     ...plan.sections.flatMap((s) =>
@@ -143,6 +179,12 @@ export async function validatePlan(p: AuthPrincipal, plan: LessonPlan) {
           'Built-in geometry supports only box, sphere and cylinder components.',
         );
       const imageId = a.scene.kind === 'diagram' ? a.scene.imageSourceId : undefined;
+      const image = sources.find((s) => s.id === imageId);
+      const metadata = image?.metadata as { generated?: boolean; reviewed?: boolean } | undefined;
+      if (publication && metadata?.generated && !metadata.reviewed)
+        throw new ValidationError(
+          'Review generated illustrations in generation results before sharing this lesson.',
+        );
       if (
         imageId &&
         !sources.some(

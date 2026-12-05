@@ -24,6 +24,11 @@ const server = createServer((req, res) => {
     const payload = JSON.parse(body);
     requests.push(payload);
     const next = responses.shift();
+    if (next && typeof next === 'object' && 'imageData' in next) {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ data: [{ b64_json: next.imageData }] }));
+      return;
+    }
     const content =
       next && typeof next === 'object' && 'labels' in next && !payload.response_format
         ? `Here are the proposed labels:\n\`\`\`json\n${JSON.stringify(next)}\n\`\`\``
@@ -74,10 +79,26 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+  const images = await withTenant(tenant, (db) =>
+    db.learningSource.findMany({
+      where: {
+        ownerId: owner,
+        mime: 'image/png',
+        OR: taskIds.map((id) => ({ metadata: { path: ['runId'], equals: id } })),
+      },
+    }),
+  );
+  const { deleteLearningFile } = await import('@void-space/db');
+  for (const image of images) {
+    if (image.storagePath)
+      await deleteLearningFile(image.storagePath, process.env.STAGING_DIR ?? '.staging');
+  }
   await withTenant(tenant, async (db) => {
     await db.job.deleteMany({ where: { id: { in: jobIds } } });
     await db.lessonPlan.deleteMany({ where: { id: { in: planIds } } });
+    await db.learningSource.deleteMany({ where: { id: { in: images.map((image) => image.id) } } });
     await db.learningThread.deleteMany({ where: { id: { in: threadIds } } });
+    await db.learningAgentRun.deleteMany({ where: { id: { in: taskIds } } });
     await db.learningTask.deleteMany({ where: { id: { in: taskIds } } });
     if (sourceId) await db.learningSource.deleteMany({ where: { id: sourceId } });
   });
@@ -554,4 +575,371 @@ describe('personal agent invokes bounded learning tools', () => {
     expect(task.status).toBe('cancelled');
     expect(task.result).toBeNull();
   });
+});
+it('suspends v2 before content generation, persists the plan and resumes once after approval', async () => {
+  const { vi } = await import('vitest');
+  const { ensureHarnessRun, recordHarnessDecision } = await import('@void-space/db');
+  vi.stubEnv('LEARNING_HARNESS_VERSION', '2');
+  vi.stubEnv('AI_TEXT_BASE_URL', url);
+  vi.stubEnv('AI_TEXT_MODEL', 'local-agent-test');
+  vi.stubEnv('AI_TEXT_REASONING_TOKEN_ALLOWANCE', '0');
+  vi.stubEnv('OPENROUTER_API_KEY', '');
+  vi.stubEnv('OPENROUTER_MODEL', '');
+  try {
+    const f = await fixture([sourceId]);
+    f.input.context.message = 'How many faces does the reference shape have?';
+    await withTenant(tenant, async (db) => {
+      await db.learningTask.update({ where: { id: f.taskId }, data: { input: f.input } });
+      await ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq');
+      await db.job.create({
+        data: {
+          id: f.taskId,
+          tenantId: tenant,
+          queue: 'learning',
+          payload: { tenantId: tenant, taskId: f.taskId },
+          maxAttempts: 1,
+        },
+      });
+    });
+    jobIds.push(f.taskId);
+    responses.push({ message: 'Prepare an explanation using your source.', action: 'respond' });
+    const processor = createLearningProcessor({
+        textAi: config(),
+        stagingDir: process.env.STAGING_DIR ?? '.staging',
+      }),
+      job = {
+        id: f.taskId,
+        data: { tenantId: tenant, taskId: f.taskId },
+        opts: { attempts: 1 },
+        attemptsMade: 0,
+      } as Job<{ tenantId: string; taskId: string }>;
+    const before = requests.length;
+    expect(await processor(job)).toMatchObject({ paused: true, status: 'awaiting_approval' });
+    expect(requests.length - before).toBe(1);
+    const step = await withTenant(tenant, (db) =>
+      db.harnessStep.findFirstOrThrow({ where: { runId: f.taskId } }),
+    );
+    await recordHarnessDecision(tenant, owner, f.taskId, step.id, {
+      decision: 'approve',
+      revision: step.revision,
+      manifestHash: step.manifestHash,
+      requestKey: randomUUID(),
+    });
+    responses.push('A cube has six faces.', { issues: [] });
+    await processor(job);
+    expect(requests.length - before).toBe(3);
+    await processor(job);
+    expect(requests.length - before).toBe(3);
+    expect(
+      await withTenant(tenant, (db) => db.harnessArtifact.count({ where: { runId: f.taskId } })),
+    ).toBe(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it('re-enters planning authorization inside a deferred durable callback', async () => {
+  const { vi } = await import('vitest'),
+    { AsyncResource } = await import('node:async_hooks'),
+    { ensureHarnessRun } = await import('@void-space/db'),
+    { generationScope } = await import('@void-space/ai/governance'),
+    { governedCheckpoint } = await import('../src/learning/harness');
+  const resource = new AsyncResource('synthetic-detached-durable-callback');
+  vi.stubEnv('LEARNING_HARNESS_VERSION', '2');
+  try {
+    const f = await fixture();
+    await withTenant(tenant, (db) => ensureHarnessRun(db, tenant, owner, f.taskId, 'inngest'));
+    let executions = 0;
+    const checkpoint = governedCheckpoint(tenant, owner, f.taskId, async (_id, execute) =>
+      resource.runInAsyncScope(execute),
+    );
+    const execute = async () => {
+      executions++;
+      return generationScope()?.mode;
+    };
+    expect(await checkpoint('authorization-context', execute)).toBe('planning');
+    expect(await checkpoint('authorization-context', execute)).toBe('planning');
+    expect(executions).toBe(1);
+  } finally {
+    resource.emitDestroy();
+    vi.unstubAllEnvs();
+  }
+});
+it('requires a visual choice before creating a lesson without a selected model', async () => {
+  const { ensureHarnessRun } = await import('@void-space/db');
+  const f = await fixture();
+  const input = {
+    ...f.input,
+    context: { ...f.input.context, mode: 'act', visualPreference: 'ask' },
+  };
+  await withTenant(tenant, (db) => ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq'));
+  responses.push(
+    { message: 'Creating a lesson.', action: 'create_lesson', topic: 'Electricity' },
+    lessonTemplate({
+      topic: 'Electricity',
+      audience: 'Learners aged 13+',
+      durationMinutes: 30,
+      sourceIds: [],
+      instructions: '',
+    }),
+  );
+  const before = requests.length;
+  const result = await processLearningAgent(tenant, f.taskId, owner, input, config());
+  if (typeof result.planId === 'string') planIds.push(result.planId);
+  expect(result.modelSelectionRequired).toBe(true);
+  expect(result.planId).toBeUndefined();
+  expect(requests.length - before).toBe(1);
+});
+it('Plan mode asks useful questions and saves a workflow without generating a lesson', async () => {
+  const { ensureHarnessRun } = await import('@void-space/db');
+  const f = await fixture();
+  await withTenant(tenant, (db) => ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq'));
+  responses.push({
+    message: 'Proposed electricity lesson workflow.',
+    action: 'create_lesson',
+    topic: 'Electricity',
+    questions: ['What prior knowledge do learners have?', 'Which practical outcomes matter most?'],
+  });
+  const before = requests.length;
+  const result = await processLearningAgent(
+    tenant,
+    f.taskId,
+    owner,
+    { ...f.input, context: { ...f.input.context, mode: 'plan', visualPreference: 'none' } },
+    config(),
+  );
+  expect(result.planning).toBe(true);
+  expect(result.questions).toHaveLength(2);
+  expect(result.planId).toBeUndefined();
+  expect(requests.length - before).toBe(1);
+});
+async function actFixture(visualPreference: 'none' | 'illustrations') {
+  const { vi } = await import('vitest'),
+    { ensureHarnessRun } = await import('@void-space/db');
+  for (const [key, value] of Object.entries({
+    LEARNING_HARNESS_VERSION: '2',
+    AI_TEXT_BASE_URL: url,
+    AI_TEXT_MODEL: 'local-agent-test',
+    AI_TEXT_PROTOCOL: 'openai',
+    AI_TEXT_API_KEY: '',
+    AI_TEXT_REASONING_TOKEN_ALLOWANCE: '0',
+    OPENROUTER_API_KEY: '',
+    OPENROUTER_MODEL: '',
+    AI_IMAGE_ENABLED: 'true',
+    AI_IMAGE_BASE_URL: url + '/v1/images/generations',
+    AI_IMAGE_MODEL: 'synthetic-images',
+    AI_IMAGE_API_KEY: '',
+  }))
+    vi.stubEnv(key, value);
+  const f = await fixture();
+  const input = {
+    ...f.input,
+    context: {
+      ...f.input.context,
+      mode: 'act',
+      visualPreference,
+      illustrations: visualPreference === 'none' ? 'off' : 'auto',
+    },
+  };
+  await withTenant(tenant, async (db) => {
+    await db.learningTask.update({ where: { id: f.taskId }, data: { input } });
+    await ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq');
+    await db.job.create({
+      data: {
+        id: f.taskId,
+        tenantId: tenant,
+        queue: 'learning',
+        payload: { tenantId: tenant, taskId: f.taskId },
+        maxAttempts: 1,
+      },
+    });
+  });
+  jobIds.push(f.taskId);
+  const job = {
+    id: f.taskId,
+    data: { tenantId: tenant, taskId: f.taskId },
+    opts: { attempts: 1 },
+    attemptsMade: 0,
+  } as Job<{ tenantId: string; taskId: string }>;
+  return {
+    ...f,
+    job,
+    processor: createLearningProcessor({
+      textAi: config(),
+      stagingDir: process.env.STAGING_DIR ?? '.staging',
+    }),
+  };
+}
+it('Act mode generates the requested private lesson without per-step confirmation', async () => {
+  const { vi } = await import('vitest');
+  try {
+    const f = await actFixture('none');
+    responses.push(
+      { message: 'Creating an electricity lesson.', action: 'create_lesson', topic: 'Electricity' },
+      lessonTemplate({
+        topic: 'Electricity',
+        audience: 'Learners aged 13+',
+        durationMinutes: 30,
+        instructions: '',
+        sourceIds: [],
+      }),
+      { issues: [] },
+    );
+    const result = (await f.processor(f.job)) as { planId: string };
+    planIds.push(result.planId);
+    expect(result.planId).toBeTruthy();
+    const steps = await withTenant(tenant, (db) =>
+      db.harnessStep.findMany({ where: { runId: f.taskId } }),
+    );
+    expect(steps.every((s) => s.status === 'succeeded')).toBe(true);
+    expect(
+      await withTenant(tenant, (db) => db.harnessApproval.count({ where: { runId: f.taskId } })),
+    ).toBe(1);
+    expect(
+      await withTenant(tenant, (db) => db.harnessOutbox.count({ where: { runId: f.taskId } })),
+    ).toBe(0);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+it('adds a generated illustration to its lesson section and reuses it on replay', async () => {
+  const { vi } = await import('vitest');
+  let generatedId: string | undefined;
+  try {
+    const sharp = (await import('sharp')).default;
+    const bytes = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: '#3366ff' },
+    })
+      .png()
+      .toBuffer();
+    const f = await actFixture('illustrations');
+    responses.push(
+      {
+        message: 'Create an illustrated electricity lesson.',
+        action: 'create_lesson',
+        topic: 'Electricity',
+        illustrationBriefs: [
+          {
+            sectionKind: 'explanation',
+            prompt: 'Illustrate a simple open and closed electric circuit.',
+            rationale: 'The comparison makes current flow easier to understand.',
+          },
+        ],
+      },
+      lessonTemplate({
+        topic: 'Electricity',
+        audience: 'Learners aged 13+',
+        durationMinutes: 30,
+        instructions: '',
+        sourceIds: [],
+      }),
+      { issues: [] },
+      { imageData: bytes.toString('base64') },
+    );
+    const result = (await f.processor(f.job)) as {
+      planId: string;
+      illustrations: { sourceId: string; sectionId: string }[];
+    };
+    planIds.push(result.planId);
+    expect(result.illustrations).toHaveLength(1);
+    const imageRequest = requests.find(
+      (request) =>
+        request &&
+        typeof request === 'object' &&
+        'model' in request &&
+        request.model === 'synthetic-images',
+    ) as { prompt: string };
+    expect(imageRequest.prompt).toContain('No text, letters, labels');
+    expect(imageRequest.prompt.length).toBeLessThanOrEqual(2000);
+    generatedId = result.illustrations[0]!.sourceId;
+    const plan = await withTenant(tenant, (db) =>
+      db.lessonPlan.findUniqueOrThrow({ where: { id: result.planId } }),
+    );
+    const definition = plan.definition as unknown as {
+      sourceIds: string[];
+      sections: { id: string; activity?: { scene: { kind: string; imageSourceId?: string } } }[];
+    };
+    expect(definition.sourceIds).toContain(generatedId);
+    expect(
+      definition.sections.find((s) => s.id === result.illustrations[0]!.sectionId)?.activity?.scene,
+    ).toMatchObject({ kind: 'diagram', imageSourceId: generatedId });
+    const imageArtifact = await withTenant(tenant, (db) =>
+      db.harnessArtifact.findFirstOrThrow({ where: { runId: f.taskId, kind: 'generate_image' } }),
+    );
+    expect(imageArtifact.referenceId).toBe(generatedId);
+    const before = requests.length;
+    await f.processor(f.job);
+    expect(requests.length).toBe(before);
+  } finally {
+    if (generatedId) {
+      const { deleteLearningFile } = await import('@void-space/db');
+      const source = await withTenant(tenant, (db) =>
+        db.learningSource.findUnique({ where: { id: generatedId! } }),
+      );
+      if (source?.storagePath)
+        await deleteLearningFile(source.storagePath, process.env.STAGING_DIR ?? '.staging');
+      await withTenant(tenant, (db) =>
+        db.learningSource.deleteMany({ where: { id: generatedId! } }),
+      );
+    }
+    vi.unstubAllEnvs();
+  }
+});
+it('keeps a requested lesson creation step when the planner asks clarification questions', async () => {
+  const { ensureHarnessRun } = await import('@void-space/db');
+  const f = await fixture();
+  await withTenant(tenant, (db) => ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq'));
+  responses.push({
+    message: 'Which outcome should the lesson prioritize?',
+    action: 'respond',
+    topic: 'Electricity',
+    questions: ['Which learning outcome matters most?'],
+  });
+  const result = await processLearningAgent(
+    tenant,
+    f.taskId,
+    owner,
+    {
+      ...f.input,
+      context: {
+        ...f.input.context,
+        message: 'Plan a lesson about electricity',
+        mode: 'plan',
+        visualPreference: 'ask',
+      },
+    },
+    config(),
+  );
+  expect(result.modelSelectionRequired).toBe(true);
+  expect(result.proposedSteps).toEqual(
+    expect.arrayContaining([expect.objectContaining({ action: 'create_lesson' })]),
+  );
+  expect(result.planId).toBeUndefined();
+});
+it('Act mode executes a clear lesson request instead of asking routine permission', async () => {
+  const { ensureHarnessRun } = await import('@void-space/db');
+  const f = await fixture();
+  await withTenant(tenant, (db) => ensureHarnessRun(db, tenant, owner, f.taskId, 'bullmq'));
+  responses.push(
+    { message: 'Should I start the lesson?', action: 'respond', topic: 'Electricity' },
+    lessonTemplate({
+      topic: 'Electricity',
+      audience: 'Learners aged 13+',
+      durationMinutes: 30,
+      instructions: '',
+      sourceIds: [],
+    }),
+  );
+  const result = await processLearningAgent(
+    tenant,
+    f.taskId,
+    owner,
+    {
+      ...f.input,
+      context: { ...f.input.context, mode: 'act', visualPreference: 'none', illustrations: 'off' },
+    },
+    config(),
+  );
+  planIds.push(result.planId as string);
+  expect(result.planId).toBeTruthy();
+  expect(result.planning).not.toBe(true);
 });

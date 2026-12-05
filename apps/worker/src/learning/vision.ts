@@ -3,7 +3,7 @@ import { readLearningFile } from '@void-space/db';
 import sharp from 'sharp';
 
 import { withTenant, isLearningStoragePath } from '@void-space/db';
-import type { TextAiConfig } from '@void-space/ai/text';
+import { textAiEnvSchema, visionAiConfig } from '@void-space/ai/text';
 import { z } from 'zod/v3';
 const view = z.object({
   name: z.string(),
@@ -37,23 +37,12 @@ export async function annotationVision(
         'This Sketchfab model does not permit AI processing. Manual annotation remains available.',
       );
   }
-  if (!process.env.AI_VISION_BASE_URL || !process.env.AI_VISION_MODEL) return null;
-  const config: TextAiConfig = {
-    AI_TEXT_BASE_URL: process.env.AI_VISION_BASE_URL,
-    AI_TEXT_MODEL: process.env.AI_VISION_MODEL,
-    AI_TEXT_PROTOCOL: 'openai',
-    AI_TEXT_API_KEY: process.env.AI_VISION_API_KEY,
+  const config = visionAiConfig({
+    ...textAiEnvSchema.parse(process.env),
     AI_TEXT_TIMEOUT_MS: 120000,
-    OPENROUTER_DISABLE_REASONING: true,
     OPENROUTER_FREE_ONLY: process.env.OPENROUTER_FREE_ONLY !== 'false',
-  };
-  if (
-    new URL(config.AI_TEXT_BASE_URL!).hostname === 'openrouter.ai' &&
-    process.env.OPENROUTER_FREE_ONLY !== 'false' &&
-    !config.AI_TEXT_MODEL!.endsWith(':free') &&
-    config.AI_TEXT_MODEL !== 'openrouter/free'
-  )
-    throw new Error('Vision must use a free OpenRouter model.');
+  });
+  if (!config) return null;
   const source = await withTenant(tenantId, async (db) => {
     if (prepared) {
       const source = await db.learningSource.findFirst({

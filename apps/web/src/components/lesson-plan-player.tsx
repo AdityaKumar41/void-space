@@ -3,10 +3,25 @@ import { LessonLicenseStatus, LessonLicenseTerms } from './lesson-license';
 import { type LessonLicense, type LessonLicenseType } from '@void-space/types';
 import { useLearningProfile } from '../lib/learning-profile';
 import Link from 'next/link';
-import { LessonSectionMark } from './lesson-section-mark';
+import { LessonSectionVisual } from './lesson-section-visual';
+import { lessonVisualSection } from '@void-space/types';
+import { LessonJourney } from './lesson-journey';
+import { LessonAudienceQuestion } from './lesson-audience-question';
+import { AiWorkCenter } from './ai-work-center';
 import { LessonPresentationControls } from './lesson-presentation-controls';
 import { PlaygroundFullscreen } from './playground-fullscreen';
-import { ArrowLeft, BookOpen, Clapperboard, Wand2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Clapperboard,
+  FilePenLine,
+  List,
+  MessageCircle,
+  Check,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -68,7 +83,16 @@ export function LessonPlanPlayer({ id }: { id: string }) {
     [coachBusy, setCoachBusy] = useState(false),
     [taskId, setTaskId] = useState(''),
     [presentationTarget, setPresentationTarget] = useState<string | null>(null),
-    [showAnswers, setShowAnswers] = useState(false);
+    [showExplanation, setShowExplanation] = useState(false),
+    [outlineOpen, setOutlineOpen] = useState(false),
+    [pausedStage, setPausedStage] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pauseRef = useRef<HTMLDialogElement>(null);
+  const discussionRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (pausedStage) pauseRef.current?.showModal();
+    else pauseRef.current?.close();
+  }, [pausedStage]);
   const pending = useRef<{
     eventKey: string;
     revision: number;
@@ -115,7 +139,12 @@ export function LessonPlanPlayer({ id }: { id: string }) {
     if (q.data) {
       setProgress(q.data.progress);
       if (q.data.release.licensing) setLicenseType(q.data.release.licensing.licenseType);
-      setSectionId((v) => v || q.data!.progress.state.currentSection);
+      setSectionId(
+        (v) =>
+          v ||
+          new URLSearchParams(location.search).get('section') ||
+          q.data!.progress.state.currentSection,
+      );
     }
   }, [q.data]);
   const r = q.error ? undefined : q.data?.release,
@@ -123,8 +152,16 @@ export function LessonPlanPlayer({ id }: { id: string }) {
     s = def?.sections.find((s) => s.id === sectionId) ?? def?.sections[0],
     index = def?.sections.findIndex((x) => x.id === s?.id) ?? 0;
   useEffect(() => {
+    if (!sectionId || !def?.sections.some((section) => section.id === sectionId)) return;
+    const url = new URL(location.href);
+    url.searchParams.set('section', sectionId);
+    window.history.replaceState(null, '', url);
+  }, [sectionId, def]);
+  useEffect(() => {
     setPresentationTarget(null);
-    setShowAnswers(false);
+    setShowExplanation(false);
+    discussionRef.current?.close();
+    stageRef.current?.scrollTo({ top: 0 });
     setAnswer('');
     setAnswerTarget('');
   }, [s?.id, s?.minutes]);
@@ -166,9 +203,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
       throw e;
     }
   }
-  const companionSection = def?.sections.find(
-    (x) => x.kind !== 'quiz' && x.activity && x.activity.scene.kind !== 'none',
-  );
+  const companionSection = def && s ? lessonVisualSection(def, s) : undefined;
   const companionUrl = companionSection
     ? `${API_PUBLIC_BASE}/learning/lesson-plans/releases/${id}/visual?tenant=${tenant}&section=${companionSection.id}`
     : undefined;
@@ -199,7 +234,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
       title={def?.title ?? 'Open lesson'}
       description={
         present
-          ? 'Presentation view · follow the lesson at your own pace.'
+          ? 'Interactive presentation · guide the room at your own pace.'
           : 'Explore the material, practise and save your own learning progress.'
       }
     >
@@ -234,9 +269,11 @@ export function LessonPlanPlayer({ id }: { id: string }) {
       {def && r && s && (
         <div
           className={
-            'lesson-playground lesson-playback' +
+            'lesson-playground lesson-playback lesson-experience' +
+            (present ? ' presentation-visual-first' : '') +
             (present ? ' is-presenting' : '') +
-            (presenterTools ? ' show-presenter-tools' : '')
+            (presenterTools ? ' show-presenter-tools' : '') +
+            (outlineOpen ? ' outline-open' : '')
           }
         >
           <header className="playground-header">
@@ -251,15 +288,15 @@ export function LessonPlanPlayer({ id }: { id: string }) {
             </div>
             <nav className="playground-modes" aria-label="Lesson modes">
               {r.owner && r.planId && (
-                <Link href={`/console/learn/drafts/${r.planId}`}>
-                  <Wand2 size={15} />
+                <Link href={`/console/learn/drafts/${r.planId}?section=${s.id}`}>
+                  <FilePenLine size={15} />
                   Create
                 </Link>
               )}
               <a
                 aria-current={!present ? 'page' : undefined}
                 aria-label={present ? 'Switch to study' : 'Study mode'}
-                href={`/console/learn/lessons/${id}?tenant=${tenant}`}
+                href={`/console/learn/lessons/${id}?tenant=${tenant}&section=${s.id}`}
               >
                 <BookOpen size={15} />
                 Study
@@ -268,7 +305,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                 <a
                   aria-current={present ? 'page' : undefined}
                   aria-label="Present lesson"
-                  href={`/console/learn/lessons/${id}?tenant=${tenant}&present=true`}
+                  href={`/console/learn/lessons/${id}?tenant=${tenant}&present=true&section=${s.id}`}
                 >
                   <Clapperboard size={15} />
                   Present
@@ -284,60 +321,75 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                 {presenterTools ? 'Hide presenter tools' : 'Presenter tools'}
               </button>
             )}
+            <AiWorkCenter />
             <PlaygroundFullscreen />
           </header>
-          {!r.reviewed && (
-            <Notice>
-              Private study snapshot · this material has not been published or verified. It cannot
-              be shared with other learners.
-            </Notice>
+          {!present && (
+            <div className="study-status-bar">
+              <button
+                type="button"
+                className="study-outline-toggle"
+                aria-expanded={outlineOpen}
+                onClick={() => setOutlineOpen(!outlineOpen)}
+              >
+                <List size={18} />
+                Section {index + 1} of {def.sections.length}
+              </button>
+              <span>
+                {def.durationMinutes} min · {def.audience}
+              </span>
+              {!r.reviewed && (
+                <details className="snapshot-status">
+                  <summary>Private study snapshot</summary>
+                  <p>
+                    Unpublished material for your own review. It cannot be shared with other
+                    learners.
+                  </p>
+                </details>
+              )}
+              <span role="status">
+                {busy ? 'Saving…' : `${completed} of ${def.sections.length} complete`}
+              </span>
+            </div>
           )}
-          <div className="playground-toolbar">
-            <span className="text-sm text-ink-dim">
-              {def.durationMinutes} min · {def.audience}
-            </span>
-            {r.owner && (
-              <>
-                <Link className={action} href="/console/learn">
-                  My lesson drafts
-                </Link>
-              </>
-            )}
-            <span className="ml-auto text-sm" role="status">
-              {busy
-                ? 'Saving…'
-                : present
-                  ? 'Presentation does not change learner progress'
-                  : `${completed}/${def.sections.length} sections saved`}
-            </span>
-          </div>
           <div className="playground-playback-body">
-            <nav aria-label="Lesson sections" className="playground-timeline">
-              {def.sections.map((x, i) => (
-                <button
-                  key={x.id}
+            {!present && (
+              <aside className="study-path">
+                <LessonJourney
+                  sections={def.sections}
+                  currentId={s.id}
+                  completed={progress?.state.completed ?? []}
                   disabled={busy || !!pending.current}
-                  className={
-                    action +
-                    ' lesson-step flex w-full justify-between gap-2 text-left ' +
-                    (s.id === x.id ? 'bg-veil-6' : '')
-                  }
-                  aria-current={s.id === x.id ? 'step' : undefined}
-                  onClick={() => setSectionId(x.id)}
-                >
-                  <span className="playground-step-title">
-                    <LessonSectionMark kind={x.kind} />
-                    <span>
-                      {i + 1}. {x.title}
-                      {progress?.state.completed.includes(x.id) ? ' ✓' : ''}
-                    </span>
+                  onNavigate={(next) => {
+                    setSectionId(next);
+                    setOutlineOpen(false);
+                  }}
+                />
+              </aside>
+            )}
+            <div ref={stageRef} className="playground-stage lesson-reading-stage">
+              {present && !r.reviewed && (
+                <p className="presentation-draft-note">
+                  Private draft · unverified teaching material
+                </p>
+              )}
+              {!present && (
+                <div className="study-section-context" role="status">
+                  <span>
+                    Section {index + 1} / {def.sections.length}
                   </span>
-                  <span className="text-xs">{x.minutes}m</span>
-                </button>
-              ))}
-            </nav>
-            <div className="playground-stage space-y-5">
-              <Panel>
+                  <span>
+                    {s.kind === 'quiz'
+                      ? 'Check your understanding'
+                      : s.kind === 'exploration'
+                        ? 'Explore and discover'
+                        : s.kind === 'recap'
+                          ? 'Bring it together'
+                          : 'Read and explore'}
+                  </span>
+                </div>
+              )}
+              <section className="lesson-content" data-kind={s.kind}>
                 <header className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-sm text-ink-dim">
@@ -353,144 +405,173 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                     </h2>
                   </div>
                 </header>
-                <p
-                  className={
-                    'max-w-prose whitespace-pre-wrap leading-relaxed ' + (present ? 'text-xl' : '')
-                  }
-                >
-                  {s.body}
-                </p>
-                {(s.activity || companionSection?.activity) && (
-                  <LessonActivity
-                    key={s.id}
-                    presentationTarget={present ? presentationTarget : undefined}
-                    activity={s.activity ?? companionSection!.activity!}
-                    companion={
-                      s.activity?.scene.kind === 'none' ? companionSection?.activity : undefined
-                    }
-                    companionVisualUrl={companionUrl}
-                    coaching={{ targetId: answerTarget, answer, busy: coachBusy }}
-                    state={present ? initialLessonActivityState() : state}
-                    busy={busy || !!pending.current}
-                    onAction={(a) =>
-                      void work(async () => {
-                        await event('activity', a);
-                      })
-                    }
-                    preview={!s.activity || (present && r.owner)}
-                    exploreOnly={!s.activity || s.kind === 'exploration'}
-                    visualUrl={
-                      s.activity
-                        ? `${API_PUBLIC_BASE}/learning/lesson-plans/releases/${id}/visual?tenant=${tenant}&section=${s.id}`
-                        : companionUrl
-                    }
-                    onAsk={
-                      (s.kind === 'quiz' && state.status !== 'completed') || present
-                        ? undefined
-                        : (targetId) =>
-                            void work(async () => {
-                              setAnswerTarget(targetId);
-                              setAnswer('');
-                              setCoachBusy(true);
-                              try {
-                                const value = await apiFetch<{ answer: string }>(
-                                  `/learning/lesson-plans/releases/${id}/mentor?tenant=${tenant}`,
-                                  {
-                                    method: 'POST',
-                                    body: {
-                                      sectionId:
-                                        s.activity?.scene.kind !== 'none' && s.activity
-                                          ? s.id
-                                          : companionSection!.id,
-                                      targetId,
-                                      question:
-                                        'Explain this component using the reviewed lesson material.',
-                                    },
-                                  },
-                                );
-                                setAnswer(value.answer);
-                              } finally {
-                                setCoachBusy(false);
-                              }
-                            })
-                    }
-                  />
-                )}
-                {def.sketchfabUrl && s.kind === 'exploration' && (
-                  <SketchfabWorkbench compact initialLink={def.sketchfabUrl} />
-                )}
-                {present && r.owner && s.notes && (
-                  <details className="presentation-extra">
-                    <summary className="cursor-pointer py-2">Speaker notes</summary>
-                    <p className="whitespace-pre-wrap">{s.notes}</p>
-                  </details>
-                )}
-                {present && r.owner && s.activity && (
-                  <div className="space-y-3 presentation-extra">
-                    <button className={action} onClick={() => setShowAnswers(!showAnswers)}>
-                      {showAnswers ? 'Hide answers' : 'Reveal reviewed answers'}
-                    </button>
-                    {showAnswers &&
-                      s.activity.steps.map((q) => (
-                        <p className="rounded-lg border border-hairline p-3" key={q.id}>
-                          {q.instruction}
-                          <br />
-                          {q.kind === 'choice'
-                            ? q.choices
-                                .filter((c) => q.correctIds.includes(c.id))
-                                .map((c) => c.label)
-                                .join('; ')
-                            : q.kind === 'identify'
-                              ? s.activity!.targets.find((t) => t.id === q.targetId)?.label
-                              : q.kind === 'order'
-                                ? q.correctOrder
-                                    .map((id) => q.items.find((x) => x.id === id)?.label)
-                                    .join(' → ')
-                                : q.kind === 'match'
-                                  ? Object.entries(q.pairs)
-                                      .map(
-                                        ([a, b]) =>
-                                          `${q.left.find((x) => x.id === a)?.label}: ${q.right.find((x) => x.id === b)?.label}`,
-                                      )
-                                      .join('; ')
-                                  : q.kind === 'operate'
-                                    ? q.operation
-                                    : 'Formative reflection'}
-                          <br />
-                          {q.explanation}
+                {(!present || s.kind !== 'quiz') && (
+                  <div className="lesson-explanation">
+                    {!present && s.kind === 'quiz' ? (
+                      <details className="quiz-context">
+                        <summary>About this activity</summary>
+                        <p className="lesson-prose">{s.body}</p>
+                      </details>
+                    ) : (
+                      <>
+                        <p
+                          className={
+                            'lesson-prose' +
+                            (present && s.body.length > 420 && !showExplanation
+                              ? ' is-collapsed'
+                              : '')
+                          }
+                        >
+                          {s.body}
                         </p>
-                      ))}
-                  </div>
-                )}
-                {!present && (
-                  <div className="space-y-2" aria-busy={busy}>
-                    <button
-                      className={action}
-                      disabled={
-                        busy ||
-                        !!pending.current ||
-                        (['quiz', 'practice'].includes(s.kind) && state.status !== 'completed')
-                      }
-                      onClick={() =>
-                        void work(async () => {
-                          await event('complete');
-                        })
-                      }
-                    >
-                      {progress?.state.completed.includes(s.id)
-                        ? 'Continue'
-                        : s.kind === 'recap'
-                          ? 'Finish lesson'
-                          : 'Save and continue'}
-                    </button>
-                    {busy && (
-                      <p role="status" className="text-sm text-ink-dim">
-                        Saving your progress…
-                      </p>
+                      </>
+                    )}
+
+                    {present && s.activity && !['quiz', 'exploration'].includes(s.kind) && (
+                      <button
+                        type="button"
+                        className="audience-discuss"
+                        onClick={() => discussionRef.current?.showModal()}
+                      >
+                        <MessageCircle size={18} />
+                        Discuss this section
+                      </button>
+                    )}
+                    {present && s.body.length > 420 && (
+                      <button
+                        type="button"
+                        aria-expanded={showExplanation}
+                        onClick={() => setShowExplanation(!showExplanation)}
+                      >
+                        {showExplanation ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showExplanation ? 'Hide explanation' : 'Read explanation'}
+                      </button>
                     )}
                   </div>
                 )}
-              </Panel>
+                <div className="lesson-interaction">
+                  {companionSection?.visual && (
+                    <LessonSectionVisual
+                      visual={companionSection.visual}
+                      sourceUrl={`${API_PUBLIC_BASE}/learning/lesson-plans/releases/${id}/visual?tenant=${tenant}&section=${companionSection.id}`}
+                    />
+                  )}
+                  {(s.activity || companionSection?.activity) &&
+                    !(
+                      present &&
+                      s.kind === 'quiz' &&
+                      !s.activity?.steps.some(
+                        (step) => step.kind === 'identify' || step.kind === 'operate',
+                      )
+                    ) && (
+                      <LessonActivity
+                        key={`visual:${s.id}`}
+                        hideVisual={!!s.visual || !!companionSection?.visual}
+                        presentationTarget={present ? presentationTarget : undefined}
+                        activity={s.activity ?? companionSection!.activity!}
+                        companion={
+                          s.activity?.scene.kind === 'none' &&
+                          (s.kind !== 'quiz' ||
+                            s.activity.steps.some(
+                              (step) => step.kind === 'identify' || step.kind === 'operate',
+                            ))
+                            ? companionSection?.activity
+                            : undefined
+                        }
+                        companionVisualUrl={companionUrl}
+                        coaching={{ targetId: answerTarget, answer, busy: coachBusy }}
+                        state={present ? initialLessonActivityState() : state}
+                        busy={busy || !!pending.current}
+                        onAction={(a) =>
+                          void work(async () => {
+                            await event('activity', a);
+                          })
+                        }
+                        preview={!s.activity || (present && r.owner)}
+                        exploreOnly={present || !s.activity || s.kind === 'exploration'}
+                        presentation={present}
+                        visualUrl={
+                          s.activity
+                            ? `${API_PUBLIC_BASE}/learning/lesson-plans/releases/${id}/visual?tenant=${tenant}&section=${s.id}`
+                            : companionUrl
+                        }
+                        onAsk={
+                          (s.kind === 'quiz' && state.status !== 'completed') || present
+                            ? undefined
+                            : (targetId) =>
+                                void work(async () => {
+                                  setAnswerTarget(targetId);
+                                  setAnswer('');
+                                  setCoachBusy(true);
+                                  try {
+                                    const value = await apiFetch<{
+                                      answer: string;
+                                      approvalRequired?: boolean;
+                                    }>(
+                                      `/learning/lesson-plans/releases/${id}/mentor?tenant=${tenant}`,
+                                      {
+                                        method: 'POST',
+                                        body: {
+                                          sectionId:
+                                            s.activity?.scene.kind !== 'none' && s.activity
+                                              ? s.id
+                                              : companionSection!.id,
+                                          targetId,
+                                          question:
+                                            'Explain this component using the reviewed lesson material.',
+                                        },
+                                      },
+                                    );
+                                    setAnswer(
+                                      value.answer +
+                                        (value.approvalRequired
+                                          ? '\n\nOpen AI work to review the explanation request and its completed answer.'
+                                          : ''),
+                                    );
+                                  } finally {
+                                    setCoachBusy(false);
+                                  }
+                                })
+                        }
+                      />
+                    )}
+                  {!companionSection?.visual && def.sketchfabUrl && s.kind === 'exploration' && (
+                    <SketchfabWorkbench compact initialLink={def.sketchfabUrl} />
+                  )}
+                  {present &&
+                    s.activity &&
+                    s.kind !== 'exploration' &&
+                    (s.kind === 'quiz' ? (
+                      <LessonAudienceQuestion key={`question:${s.id}`} activity={s.activity} />
+                    ) : (
+                      <dialog
+                        ref={discussionRef}
+                        className="lesson-discussion-dialog"
+                        aria-label="Discuss this section"
+                      >
+                        <header>
+                          <strong>{s.title}</strong>
+                          <button type="button" onClick={() => discussionRef.current?.close()}>
+                            Back to lesson
+                          </button>
+                        </header>
+                        <LessonAudienceQuestion key={`question:${s.id}`} activity={s.activity} />
+                      </dialog>
+                    ))}
+                </div>
+                {present && presenterTools && (
+                  <aside className="presenter-notes" aria-label="Presenter notes">
+                    <header>
+                      <strong>Presenter notes</strong>
+                      <span>Visible on this screen · hide before sharing it</span>
+                    </header>
+                    <p>
+                      {s.notes || 'No teaching notes for this section. Add them in Create mode.'}
+                    </p>
+                    <p>Up next: {def.sections[index + 1]?.title ?? 'End of lesson'}</p>
+                  </aside>
+                )}
+              </section>
               {!!excerpts.length && (
                 <details className="rounded-xl border border-hairline p-4">
                   <summary className="cursor-pointer">Sources for this section</summary>
@@ -508,41 +589,54 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                 </details>
               )}
               {!present && (s.kind !== 'quiz' || state.status === 'completed') && (
-                <Panel>
-                  <h3 className="font-semibold">Ask about this section</h3>
-                  <label className="grid gap-2">
-                    Your question
-                    <textarea
-                      className={control}
-                      maxLength={1000}
-                      value={question}
-                      onChange={(e) => setQuestion(e.target.value)}
-                    />
-                  </label>
-                  <button
-                    className={action}
-                    disabled={busy || question.trim().length < 3}
-                    onClick={() =>
-                      void work(async () => {
-                        setAnswerTarget('');
-                        const value = await apiFetch<{ answer: string }>(
-                          `/learning/lesson-plans/releases/${id}/mentor?tenant=${tenant}`,
-                          { method: 'POST', body: { sectionId: s.id, question } },
-                        );
-                        setAnswer(value.answer);
-                      })
-                    }
-                  >
-                    Ask AI
-                  </button>
-                  <p className="text-sm text-ink-dim">
-                    Uses reviewed lesson material. If AI is unavailable, source-based help remains
-                    available.
-                  </p>
-                  {answer && !answerTarget && <Notice>{answer}</Notice>}
-                </Panel>
+                <details className="study-help">
+                  <summary>
+                    <MessageCircle size={18} />
+                    Ask about this section
+                  </summary>
+                  <div className="space-y-4 pt-4">
+                    <label className="grid gap-2">
+                      Your question
+                      <textarea
+                        className={control}
+                        maxLength={1000}
+                        value={question}
+                        onChange={(e) => setQuestion(e.target.value)}
+                      />
+                    </label>
+                    <button
+                      className={action}
+                      disabled={busy || question.trim().length < 3}
+                      onClick={() =>
+                        void work(async () => {
+                          setAnswerTarget('');
+                          const value = await apiFetch<{
+                            answer: string;
+                            approvalRequired?: boolean;
+                          }>(`/learning/lesson-plans/releases/${id}/mentor?tenant=${tenant}`, {
+                            method: 'POST',
+                            body: { sectionId: s.id, question },
+                          });
+                          setAnswer(
+                            value.answer +
+                              (value.approvalRequired
+                                ? '\n\nOpen AI work to review the explanation request and its completed answer.'
+                                : ''),
+                          );
+                        })
+                      }
+                    >
+                      Ask AI
+                    </button>
+                    <p className="text-sm text-ink-dim">
+                      Uses reviewed lesson material. If AI is unavailable, source-based help remains
+                      available.
+                    </p>
+                    {answer && !answerTarget && <Notice>{answer}</Notice>}
+                  </div>
+                </details>
               )}
-              {(done || s.kind === 'recap') && (
+              {!present && (done || s.kind === 'recap') && (
                 <Panel>
                   <h2 className="text-2xl font-semibold">
                     {done ? 'Your lesson recap' : 'Lesson takeaways'}
@@ -567,7 +661,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                   </p>
                 </Panel>
               )}
-              <details className="lesson-options" open={done || s.kind === 'recap'}>
+              <details className="lesson-options playback-admin" open={!present && done}>
                 <summary>Export and sharing</summary>
                 <div className="space-y-4 pt-4">
                   <h2 className="text-lg font-semibold">Keep or share this lesson</h2>
@@ -792,6 +886,94 @@ export function LessonPlanPlayer({ id }: { id: string }) {
               </details>
             </div>
           </div>
+          {!present && (
+            <footer className="study-continue-bar">
+              <button
+                type="button"
+                disabled={index === 0 || busy || !!pending.current}
+                onClick={() => setSectionId(def.sections[index - 1]!.id)}
+              >
+                <ArrowLeft size={18} />
+                Previous
+              </button>
+              <div>
+                <strong>
+                  {done
+                    ? 'Lesson complete'
+                    : progress?.state.completed.includes(s.id)
+                      ? 'Section completed'
+                      : ['quiz', 'practice'].includes(s.kind) && state.status !== 'completed'
+                        ? 'Complete the activity to continue'
+                        : 'Ready for the next section?'}
+                </strong>
+                <span>{def.sections[index + 1]?.title ?? 'Review your lesson takeaways'}</span>
+              </div>
+              <button
+                type="button"
+                className="lesson-primary"
+                disabled={
+                  busy ||
+                  !!pending.current ||
+                  (done && index === def.sections.length - 1) ||
+                  (['quiz', 'practice'].includes(s.kind) && state.status !== 'completed')
+                }
+                onClick={() =>
+                  void work(async () => {
+                    await event('complete');
+                  })
+                }
+              >
+                {busy ? (
+                  'Saving…'
+                ) : done && index === def.sections.length - 1 ? (
+                  <>
+                    <Check size={18} />
+                    Saved
+                  </>
+                ) : (
+                  <>
+                    {s.kind === 'recap'
+                      ? 'Finish lesson'
+                      : progress?.state.completed.includes(s.id)
+                        ? 'Continue'
+                        : 'Save & continue'}
+                    <ArrowRight size={18} />
+                  </>
+                )}
+              </button>
+            </footer>
+          )}
+          {present && (
+            <div className="presentation-focus-control">
+              <button type="button" onClick={() => setPausedStage(true)}>
+                <EyeOff size={16} />
+                Pause screen
+              </button>
+              <span>← → to change sections</span>
+            </div>
+          )}
+          {present && (
+            <dialog
+              ref={pauseRef}
+              className="presentation-pause-screen"
+              onCancel={() => setPausedStage(false)}
+              onClose={() => setPausedStage(false)}
+              aria-label="Presentation paused"
+            >
+              <h2>Let’s talk about it.</h2>
+              <p>The lesson is paused on this screen.</p>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPausedStage(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setPausedStage(false);
+                }}
+              >
+                Resume presentation
+              </button>
+            </dialog>
+          )}
           {present && (
             <LessonPresentationControls
               section={s}
@@ -804,6 +986,7 @@ export function LessonPlanPlayer({ id }: { id: string }) {
                     ) ?? [])
                   : []
               }
+              paused={pausedStage}
               onNavigate={setSectionId}
               onTarget={setPresentationTarget}
             />

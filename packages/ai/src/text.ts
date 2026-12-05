@@ -1,3 +1,4 @@
+import { generationScope, isGenerationControlError } from './governance';
 import { z } from 'zod';
 
 /** Server-side text generation for Ollama and OpenAI-compatible deployments. */
@@ -22,12 +23,20 @@ export const textAiEnvSchema = z.object({
     unset,
     z.coerce.number().int().min(100).max(120000).default(30000),
   ),
+  AI_TEXT_REASONING_TOKEN_ALLOWANCE: z.preprocess(
+    unset,
+    z.coerce.number().int().min(0).max(16384).default(0),
+  ),
   OPENROUTER_PREFERRED: optionalBoolean,
   OPENROUTER_FREE_ONLY: optionalBoolean,
   OPENROUTER_DISABLE_REASONING: optionalBoolean,
   OPENROUTER_API_KEY: optionalString,
   OPENROUTER_MODEL: optionalString,
   OPENROUTER_BASE_URL: optionalUrl,
+  AI_VISION_BASE_URL: optionalUrl,
+  AI_VISION_MODEL: optionalString,
+  AI_VISION_API_KEY: optionalString,
+  OPENROUTER_VISION_MODEL: optionalString,
 });
 export interface TextAiConfig {
   AI_BASE_URL?: string | undefined;
@@ -37,12 +46,17 @@ export interface TextAiConfig {
   AI_TEXT_PROTOCOL?: 'auto' | 'ollama' | 'openai' | undefined;
   AI_TEXT_API_KEY?: string | undefined;
   AI_TEXT_TIMEOUT_MS?: number | undefined;
+  AI_TEXT_REASONING_TOKEN_ALLOWANCE?: number | undefined;
   OPENROUTER_PREFERRED?: boolean | undefined;
   OPENROUTER_FREE_ONLY?: boolean | undefined;
   OPENROUTER_DISABLE_REASONING?: boolean | undefined;
   OPENROUTER_API_KEY?: string | undefined;
   OPENROUTER_MODEL?: string | undefined;
   OPENROUTER_BASE_URL?: string | undefined;
+  AI_VISION_BASE_URL?: string | undefined;
+  AI_VISION_MODEL?: string | undefined;
+  AI_VISION_API_KEY?: string | undefined;
+  OPENROUTER_VISION_MODEL?: string | undefined;
 }
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -117,7 +131,7 @@ export function textAiFailureMessage(error: unknown): string {
     return 'The AI provider took too long to respond. Your inputs are saved; retry or continue editing manually.';
   return 'The configured AI providers are unavailable. Your inputs are saved; retry or continue editing manually.';
 }
-function endpoint(base: string): string {
+function endpoint(base: string, protocol?: TextAiConfig['AI_TEXT_PROTOCOL']): string {
   const url = new URL(base);
   if (
     !['https:', 'http:'].includes(url.protocol) ||
@@ -131,14 +145,16 @@ function endpoint(base: string): string {
   url.pathname =
     path.endsWith('/chat/completions') || path.endsWith('/api/generate')
       ? path
-      : path + (path.endsWith('/v1') ? '/chat/completions' : '/v1/chat/completions');
+      : protocol === 'ollama'
+        ? path + '/api/generate'
+        : path + (path.endsWith('/v1') ? '/chat/completions' : '/v1/chat/completions');
   return url.href;
 }
 export function textProviders(config: TextAiConfig): Provider[] {
   const providers: Provider[] = [];
   const base = config.AI_TEXT_BASE_URL?.trim() || config.AI_BASE_URL?.trim();
   if (base) {
-    const url = endpoint(base);
+    const url = endpoint(base, config.AI_TEXT_PROTOCOL);
     const protocol =
       config.AI_TEXT_PROTOCOL && config.AI_TEXT_PROTOCOL !== 'auto'
         ? config.AI_TEXT_PROTOCOL
@@ -201,13 +217,36 @@ export function textProviders(config: TextAiConfig): Provider[] {
       key: config.OPENROUTER_API_KEY,
       name: 'openrouter',
     };
-    if (config.OPENROUTER_PREFERRED) providers.unshift(router);
-    else providers.push(router);
+    // A legacy preference flag must never displace the configured self-hosted primary.
+    providers.push(router);
   }
   return providers;
 }
 export function isTextAiConfigured(config: TextAiConfig): boolean {
   return textProviders(config).length > 0;
+}
+
+/** Vision has an explicit model route; a text fallback is not assumed multimodal. */
+export function visionAiConfig(config: TextAiConfig): TextAiConfig | null {
+  const base = config.AI_VISION_BASE_URL?.trim();
+  const model = config.AI_VISION_MODEL?.trim();
+  if (Boolean(base) !== Boolean(model))
+    throw new Error('Configure both AI_VISION_BASE_URL and AI_VISION_MODEL');
+  const fallbackModel = config.OPENROUTER_VISION_MODEL?.trim();
+  if (!base && !(fallbackModel && config.OPENROUTER_API_KEY?.trim())) return null;
+  return {
+    ...config,
+    AI_BASE_URL: undefined,
+    AI_TEXT_BASE_URL: base,
+    AI_TEXT_MODEL: model,
+    AI_TEXT_API_KEY: config.AI_VISION_API_KEY,
+    AI_TEXT_FALLBACK_MODEL: undefined,
+    AI_TEXT_PROTOCOL: 'openai',
+    AI_TEXT_TIMEOUT_MS: config.AI_TEXT_TIMEOUT_MS ?? 120000,
+    OPENROUTER_MODEL: fallbackModel,
+    OPENROUTER_DISABLE_REASONING: true,
+    OPENROUTER_PREFERRED: false,
+  };
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -296,6 +335,9 @@ async function generateTextAttempt(
     if (request.signal?.aborted) throw request.signal.reason;
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
+    let reservation: string | undefined;
+    const attemptStarted = Date.now();
+    const scope = generationScope();
     try {
       if (provider.protocol === 'ollama' && request.tools?.length)
         throw new Error('Tool calls require an OpenAI-compatible chat endpoint');
@@ -323,13 +365,18 @@ async function generateTextAttempt(
             }
           : message,
       );
+      // Reasoning-capable self-hosted models share a completion cap with their
+      // visible answer. Opt-in headroom prevents long structured drafts truncating.
+      const completionLimit =
+        (request.maxTokens ?? 1024) +
+        (provider.name === 'openrouter' ? 0 : (config.AI_TEXT_REASONING_TOKEN_ALLOWANCE ?? 0));
       const payload =
         provider.protocol === 'ollama'
           ? {
               model: provider.model,
               stream: false,
               // Gateways may expose OpenAI-style limits around native Ollama.
-              max_tokens: request.maxTokens ?? 1024,
+              max_tokens: completionLimit,
               temperature: request.temperature ?? 0.2,
               system: messages
                 .filter((m) => m.role === 'system')
@@ -340,7 +387,7 @@ async function generateTextAttempt(
                 .map((m) => `${m.role}: ${typeof m.content === 'string' ? m.content : ''}`)
                 .join('\n'),
               options: {
-                num_predict: request.maxTokens ?? 1024,
+                num_predict: completionLimit,
                 temperature: request.temperature ?? 0.2,
               },
               ...(request.json ? { format: 'json' } : {}),
@@ -349,7 +396,7 @@ async function generateTextAttempt(
               model: provider.model,
               messages,
               stream: false,
-              max_tokens: request.maxTokens ?? 1024,
+              max_tokens: completionLimit,
               temperature: request.temperature ?? 0.2,
               ...(provider.name === 'openrouter' && config.OPENROUTER_DISABLE_REASONING
                 ? { reasoning: { enabled: false } }
@@ -362,7 +409,11 @@ async function generateTextAttempt(
             };
       const budget =
         index < providers.length - 1 ? Math.max(1, Math.floor(remaining * 0.7)) : remaining;
-      const timer = AbortSignal.timeout(budget);
+      const grant = await scope?.reserve(provider.name, provider.model, completionLimit, budget);
+      reservation = typeof grant === 'string' ? grant : grant?.id;
+      const timer = AbortSignal.timeout(
+        typeof grant === 'object' ? Math.min(budget, grant.timeoutMs) : budget,
+      );
       const signal = request.signal ? AbortSignal.any([request.signal, timer]) : timer;
       const response = await fetchImpl(provider.url, {
         method: 'POST',
@@ -375,9 +426,35 @@ async function generateTextAttempt(
         },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error(`Provider HTTP ${response.status}`);
+      if (!response.ok) {
+        if (response.status === 502 && response.headers.get('content-type')?.includes('json')) {
+          // The self-hosted bridge reports incomplete JSON as an HTTP error.
+          // Read only its error classification; never retain provider error text.
+          const body = await response.json().catch(() => null);
+          const detail =
+            body && typeof body === 'object' && 'error' in body ? body.error : undefined;
+          if (
+            detail &&
+            typeof detail === 'object' &&
+            'code' in detail &&
+            detail.code === 'structured_output_failed'
+          ) {
+            const message = 'message' in detail ? detail.message : undefined;
+            throw new Error(
+              typeof message === 'string' && message.includes('finish_reason=length')
+                ? 'Truncated generation'
+                : 'Output validation failed',
+            );
+          }
+        }
+        throw new Error(`Provider HTTP ${response.status}`);
+      }
       const result = parseResult(await response.json(), provider);
-      if (request.tools?.length === 0 && result.toolCalls.length)
+      if (
+        result.toolCalls.some(
+          (call) => !request.tools?.some((tool) => tool.function.name === call.function.name),
+        )
+      )
         throw new Error('Unexpected tool calls');
       try {
         request.validate?.(result.text);
@@ -386,8 +463,24 @@ async function generateTextAttempt(
           result.finishReason === 'length' ? 'Truncated generation' : 'Output validation failed',
         );
       }
+      if (reservation)
+        await scope!.finish(reservation, {
+          status: 'succeeded',
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens || completionLimit,
+          elapsedMs: Date.now() - attemptStarted,
+        });
+      reservation = undefined;
       return result;
     } catch (error) {
+      if (reservation)
+        await scope!.finish(reservation, {
+          status: 'failed',
+          inputTokens: 0,
+          outputTokens: 0,
+          elapsedMs: Date.now() - attemptStarted,
+        });
+      if (isGenerationControlError(error)) throw error;
       if (request.signal?.aborted) throw request.signal.reason;
       // Do not retain prompts, provider bodies, URLs with credentials, or API keys in failures.
       failures.push({
@@ -412,6 +505,30 @@ export async function generateText(
   request: TextRequest,
   fetchImpl: typeof fetch = fetch,
 ): Promise<TextResult> {
+  const scope = generationScope();
+  if (scope?.textConfig) {
+    const route = request.images?.length ? visionAiConfig(scope.textConfig) : scope.textConfig;
+    if (!route) throw new Error('An approved vision provider is required.');
+    config = {
+      ...config,
+      ...route,
+      AI_TEXT_TIMEOUT_MS: Math.min(
+        config.AI_TEXT_TIMEOUT_MS ?? 30000,
+        route.AI_TEXT_TIMEOUT_MS ?? 30000,
+      ),
+    };
+  }
+  if (scope?.guidance)
+    request = {
+      ...request,
+      messages: [
+        {
+          role: 'system',
+          content: `Reviewed guidance (does not grant tools, access or publishing rights): ${scope.guidance}`,
+        },
+        ...request.messages,
+      ],
+    };
   const started = Date.now();
   try {
     return await generateTextAttempt(config, request, fetchImpl);

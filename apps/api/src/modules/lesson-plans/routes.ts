@@ -30,7 +30,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import { requirePrivateAuthor, requireTeacher } from '../learning-hub/access';
 import { enqueueLearningTask } from '../learning-hub/tasks';
 import { advanceLearning } from '../learning-hub/runtime';
-import { answerLessonQuestion } from '../learning/mentor';
+import { governedMentorQuestion } from '../learning/mentor';
 import { starterActivity } from '../learning-hub/starters';
 import {
   accessibleRelease,
@@ -495,7 +495,7 @@ export async function lessonPlanRoutes(
     if (input.visibility === 'institution') requireTeacher(p);
     const before = await owned(p, id),
       def = parsePlan(before.definition),
-      excerpts = await validatePlan(p, def);
+      excerpts = await validatePlan(p, def, input.visibility !== 'private');
     if (
       def.sections.some((s) =>
         s.activity?.targets.some((t) => t.placement && t.placement !== 'confirmed'),
@@ -668,13 +668,18 @@ export async function lessonPlanRoutes(
         .object({ tenant: z.string().uuid(), section: z.string() })
         .parse(request.query);
     const release = await accessibleRelease(p, tenant, id),
-      a = parsePlan(release.definition).sections.find((s) => s.id === section)?.activity;
+      chosen = parsePlan(release.definition).sections.find((s) => s.id === section),
+      a = chosen?.activity;
+    if (chosen?.visual?.kind === 'asset')
+      return sendAssetContent(request, reply, chosen.visual.media.cid);
     const imageId =
-      a?.scene.kind === 'diagram'
-        ? a.scene.imageSourceId
-        : a?.scene.kind === 'model'
-          ? a.scene.privateModelId
-          : undefined;
+      chosen?.visual?.kind === 'private'
+        ? chosen.visual.sourceId
+        : a?.scene.kind === 'diagram'
+          ? a.scene.imageSourceId
+          : a?.scene.kind === 'model'
+            ? a.scene.privateModelId
+            : undefined;
     if (
       a?.scene.kind === 'model' &&
       !a.scene.privateModelId &&
@@ -835,7 +840,10 @@ export async function lessonPlanRoutes(
     const excerpts = (
       r.sourceExcerpts as { sourceId: string; passageId: string; text: string }[]
     ).filter((x) => refs.some((y) => y.sourceId === x.sourceId && y.passageId === x.passageId));
-    return answerLessonQuestion(
+    return governedMentorQuestion(
+      env,
+      producer,
+      request.principal!,
       {
         title: def.title,
         summary: def.summary,
@@ -852,7 +860,6 @@ export async function lessonPlanRoutes(
         outline: def.objectives,
       },
       input.question,
-      env,
     );
   });
   app.post('/learning/lesson-plans/releases/:id/exports', auth, async (request, reply) => {

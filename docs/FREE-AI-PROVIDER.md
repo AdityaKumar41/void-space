@@ -6,17 +6,17 @@ The existing server-side text adapter supports the original Ollama endpoint and 
 OPENROUTER_API_KEY=<server-secret>
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
-OPENROUTER_PREFERRED=true
+OPENROUTER_PREFERRED=false
 OPENROUTER_FREE_ONLY=true
 OPENROUTER_DISABLE_REASONING=true
 ```
 
-`OPENROUTER_PREFERRED=true` tries OpenRouter before the existing Qwen endpoint. If disabled, the original fallback order is preserved. `OPENROUTER_FREE_ONLY=true
-OPENROUTER_DISABLE_REASONING=true` rejects model names except `openrouter/free` and `:free` variants and adds a zero-price ceiling for prompt, completion and request charges. Provider keys remain isolated between requests; invalid content must still pass each feature's schema and source-reference validation. AI output remains a draft until review.
+Current policy (3 December 2026): self-hosted inference is primary. The legacy `OPENROUTER_PREFERRED` flag is ignored for ordering. OpenRouter is appended as an explicitly configured fallback. `OPENROUTER_FREE_ONLY=true` rejects paid model names and adds the zero-price ceiling; provider credentials remain isolated. Invalid output must pass feature schemas and source-reference checks, and publishing remains explicit.
 
 The configured original Qwen endpoint is retained. API and worker processes must reload after configuration changes. Free inference is quota-limited and has no availability guarantee. Do not create additional accounts or keys to bypass quota. If a free request fails, show the saved draft/conversation and manual recovery path; do not silently switch to a paid model.
 
 Official references:
+
 - [Free models router](https://openrouter.ai/docs/guides/routing/routers/free-router)
 - [Rate limits](https://openrouter.ai/docs/api_reference/limits)
 - [Provider price ceilings](https://openrouter.ai/docs/guides/routing/provider-selection#max-price)

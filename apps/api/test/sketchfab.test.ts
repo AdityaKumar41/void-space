@@ -1,3 +1,4 @@
+import { JobProducer } from '../src/lib/jobs';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,6 +54,7 @@ async function setup(fetchImpl: typeof fetch, configured = true) {
   });
   app.decorate('requirePermission', () => app.authenticate);
   await app.register(sketchfabRoutes, {
+    producer: new JobProducer({ redisUrl: env.REDIS_URL }),
     prefix: '/api/v1',
     env: configured ? env : { ...env, SKETCHFAB_CLIENT_ID: undefined },
     fetchImpl,

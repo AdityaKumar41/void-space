@@ -99,6 +99,7 @@ DO $$
 DECLARE
   target_table text;
   tenant_tables text[] := ARRAY[
+    'harness_steps','harness_approvals','harness_outbox','harness_artifacts','harness_usage','harness_feedback',
     'learning_threads', 'learning_folders', 'learning_agent_runs', 'learning_agent_events', 'learning_source_collections', 'learning_annotation_revisions',
     'lesson_plans', 'lesson_plan_releases', 'lesson_shares', 'lesson_grants', 'lesson_studies',
     'learning_sources',
@@ -203,3 +204,58 @@ WHERE n.nspname = 'public'
   AND c.relkind = 'r'
 GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity
 ORDER BY c.relname;
+
+-- @statement
+REVOKE ALL ON harness_governance FROM PUBLIC, void_app;
+-- @statement
+GRANT SELECT,INSERT,UPDATE,DELETE ON harness_governance TO void_platform;
+-- @statement
+GRANT SELECT,UPDATE ON harness_outbox TO void_platform;
+-- @statement
+CREATE OR REPLACE FUNCTION harness_configuration() RETURNS TABLE(id uuid,kind varchar,status varchar,payload jsonb) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT id,kind,status,payload FROM harness_governance WHERE kind IN ('provider','release') AND status IN ('active','canary') $$;
+-- @statement
+REVOKE ALL ON FUNCTION harness_configuration() FROM PUBLIC;
+-- @statement
+GRANT EXECUTE ON FUNCTION harness_configuration() TO void_app,void_platform;
+-- @statement
+CREATE OR REPLACE FUNCTION harness_consented_feedback() RETURNS TABLE(id uuid,owner_id uuid,artifact_id uuid,reason varchar,correction varchar,created_at timestamptz) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT id,owner_id,artifact_id,reason,correction,created_at FROM harness_feedback WHERE consent=true AND revoked_at IS NULL $$;
+-- @statement
+REVOKE ALL ON FUNCTION harness_consented_feedback() FROM PUBLIC;
+-- @statement
+GRANT EXECUTE ON FUNCTION harness_consented_feedback() TO void_platform;
+-- @statement
+CREATE OR REPLACE FUNCTION harness_capacity(channel text) RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT count(*) FROM harness_usage WHERE status='reserved' AND expires_at>now() AND (CASE WHEN channel='image' THEN provider='image' ELSE provider<>'image' END) $$;
+-- @statement
+REVOKE ALL ON FUNCTION harness_capacity(text) FROM PUBLIC;
+-- @statement
+GRANT EXECUTE ON FUNCTION harness_capacity(text) TO void_app;
+
+-- @statement
+GRANT SELECT ON harness_usage,harness_feedback,harness_governance TO void_harness_reader;
+-- @statement
+ALTER FUNCTION harness_configuration() OWNER TO void_harness_reader;
+-- @statement
+ALTER FUNCTION harness_consented_feedback() OWNER TO void_harness_reader;
+-- @statement
+ALTER FUNCTION harness_capacity(text) OWNER TO void_harness_reader;
+-- @statement
+GRANT SELECT ON harness_steps TO void_harness_reader;
+-- @statement
+CREATE OR REPLACE FUNCTION harness_recoverable_steps() RETURNS TABLE(id uuid,tenant_id uuid,owner_id uuid,run_id uuid) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT id,tenant_id,owner_id,run_id FROM harness_steps WHERE (status='running' AND lease_until<now()) OR (status='awaiting_approval' AND expires_at<now()) ORDER BY created_at LIMIT 100 $$;
+-- @statement
+REVOKE ALL ON FUNCTION harness_recoverable_steps() FROM PUBLIC;
+-- @statement
+GRANT EXECUTE ON FUNCTION harness_recoverable_steps() TO void_platform;
+-- @statement
+ALTER FUNCTION harness_recoverable_steps() OWNER TO void_harness_reader;
+-- @statement
+CREATE OR REPLACE FUNCTION harness_metrics() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$ SELECT jsonb_build_object('attempts',count(*),'succeeded',count(*) FILTER (WHERE status='succeeded'),'failed',count(*) FILTER (WHERE status='failed'),'active',count(*) FILTER (WHERE status='reserved' AND expires_at>now()),'completionTokens',coalesce(sum(output_tokens),0),'averageActiveMs',coalesce(avg(elapsed_ms) FILTER (WHERE status<>'reserved'),0)) FROM harness_usage WHERE created_at>now()-interval '7 days' $$;
+-- @statement
+REVOKE ALL ON FUNCTION harness_metrics() FROM PUBLIC;
+-- @statement
+GRANT EXECUTE ON FUNCTION harness_metrics() TO void_platform;
+-- @statement
+ALTER FUNCTION harness_metrics() OWNER TO void_harness_reader;
+
+-- @statement
+REVOKE UPDATE, DELETE ON harness_approvals FROM void_app;

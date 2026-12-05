@@ -1,3 +1,6 @@
+import { executeHarnessStep } from '../learning/harness';
+import { ensureHarnessRun, harnessV2Enabled, HarnessPause } from '@void-space/db';
+import { randomUUID } from 'node:crypto';
 import type { TextAiConfig } from '@void-space/ai/text';
 /**
  * `ai-enrichment` processor (SRS FR-7.x, §3.10).
@@ -63,6 +66,7 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
      * active and handling its failure — see the structural test in `test/processor-structure`.
      */
     let assetId: string | null = null;
+    let harnessRunId: string | undefined;
 
     await ctx.markActive();
 
@@ -72,7 +76,11 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
       const context = await withTenant(tenantId, async (db) => {
         const version = await db.assetVersion.findFirst({
           where: { id: versionId },
-          include: { asset: { select: { id: true, name: true, category: true, tags: true } } },
+          include: {
+            asset: {
+              select: { id: true, creatorId: true, name: true, category: true, tags: true },
+            },
+          },
         });
         if (!version) {
           // Gone for good, so retrying cannot help: an asset deleted while its ingest was queued
@@ -88,6 +96,7 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
         });
 
         return {
+          ownerId: version.asset.creatorId,
           assetId: version.asset.id,
           name: version.asset.name,
           category: version.asset.category,
@@ -108,10 +117,48 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
       assetId = context.assetId;
 
       // §3.10 — attempt 2 is the stricter prompt.
-      const outcome = await enricher.enrich({
-        ...context,
-        strict: ctx.attempt > 1,
-      } satisfies EnrichmentInput);
+      const execute = () =>
+        enricher.enrich({ ...context, strict: ctx.attempt > 1 } satisfies EnrichmentInput);
+      if (harnessV2Enabled()) {
+        harnessRunId =
+          typeof job.data.harnessRunId === 'string' ? job.data.harnessRunId : undefined;
+        harnessRunId = await withTenant(tenantId, async (db) => {
+          await db.$queryRaw`SELECT id FROM asset_versions WHERE id=${versionId}::uuid FOR UPDATE`;
+          const existing = await db.learningTask.findFirst({
+            where: {
+              ownerId: context.ownerId,
+              kind: 'asset_enrich',
+              input: { path: ['versionId'], equals: versionId },
+            },
+            orderBy: { createdAt: 'desc' },
+          });
+          const id = harnessRunId ?? existing?.id ?? randomUUID();
+          await db.learningTask.upsert({
+            where: { id },
+            create: {
+              id,
+              tenantId,
+              ownerId: context.ownerId,
+              kind: 'asset_enrich',
+              input: { versionId },
+            },
+            update: {},
+          });
+          await ensureHarnessRun(db, tenantId, context.ownerId, id, 'bullmq');
+          return id;
+        });
+      }
+      const outcome = harnessRunId
+        ? await executeHarnessStep(
+            tenantId,
+            context.ownerId,
+            harnessRunId,
+            'enrichment',
+            'asset_enrich',
+            { summary: `Suggest tags and a description for ${context.name}`, versionId, context },
+            execute,
+          )
+        : await execute();
 
       await withTenant(tenantId, async (db) => {
         // FR-7.4 — suggestions are stored *beside* Creator metadata, never merged into it.
@@ -154,6 +201,13 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
         );
       });
 
+      if (harnessRunId)
+        await withTenant(tenantId, (db) =>
+          db.learningTask.update({
+            where: { id: harnessRunId },
+            data: { status: 'completed', result: { assetId: context.assetId, versionId } },
+          }),
+        );
       await ctx.succeed({
         modelVersion: outcome.modelVersion,
         confidence: outcome.result.confidence,
@@ -167,6 +221,10 @@ export function createAiEnrichmentProcessor(deps: AiEnrichmentDeps) {
 
       return { tags: outcome.result.tags, confidence: outcome.result.confidence };
     } catch (error) {
+      if (error instanceof HarnessPause) {
+        await ctx.succeed({ paused: true, status: error.status });
+        return { paused: true, status: error.status };
+      }
       // A missing row anywhere in this processor means the asset was deleted while its ingest was
       // in flight — the same obsolete-subject case as the lookup above, arriving later.
       const failure = isRecordNotFound(error)

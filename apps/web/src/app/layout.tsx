@@ -21,6 +21,8 @@ import './agent-workspace.css';
 import './lesson-playground.css';
 import './institution.css';
 import './learning-experience.css';
+import './ai-studio.css';
+import './lesson-experience.css';
 
 export const metadata: Metadata = {
   title: 'Void Space — your personal learning agent',

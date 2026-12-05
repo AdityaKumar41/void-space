@@ -102,6 +102,9 @@ export default function PlatformPage() {
       )}
       {access.data && !access.data.granted && (
         <Panel>
+          <a className={action} href="/console/platform/harness">
+            Agent harness governance
+          </a>
           <LockKeyhole size={28} />
           <h2>Central access has not been granted</h2>
           <p>

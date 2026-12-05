@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { composeLessonDraft, composeLessonSectionDraft } from '../src/learning/lesson-composition';
+import { attachLessonIllustration } from '@void-space/types';
+import {
+  composeLessonDraft,
+  composeLessonSectionDraft,
+  validateRequestedQuestions,
+} from '../src/learning/lesson-composition';
 function content() {
   return {
     title: 'Spheres and their properties',
@@ -156,4 +161,53 @@ it('composes a single focused section while retaining all other lesson bytes and
       section.id,
     ),
   ).toThrow();
+});
+
+it('rejects a generated lesson that omits explicitly requested comprehension questions', () => {
+  const raw = content();
+  const incomplete = composeLessonDraft(raw, { sourceIds: [] });
+  expect(() =>
+    validateRequestedQuestions(incomplete, 'Include three comprehension questions.'),
+  ).toThrow('at least 3');
+  const quiz = raw.sections.find((s) => s.kind === 'quiz')!;
+  raw.sections.splice(
+    raw.sections.length - 1,
+    0,
+    { ...structuredClone(quiz), id: 'quiz_2' },
+    { ...structuredClone(quiz), id: 'quiz_3' },
+  );
+  const complete = composeLessonDraft(raw, { sourceIds: [] });
+  expect(() => validateRequestedQuestions(complete, 'Include 3 quiz questions.')).not.toThrow();
+  expect(() =>
+    validateRequestedQuestions(incomplete, 'Include an activity comparing three states of water.'),
+  ).not.toThrow();
+});
+
+it('keeps saved illustrations and schedules a full revision to its requested duration', () => {
+  const imageId = randomUUID();
+  const original = attachLessonIllustration(
+    composeLessonDraft(content(), { sourceIds: [] }),
+    'section_1',
+    imageId,
+  );
+  const raw = content();
+  const quiz = raw.sections.find((s) => s.kind === 'quiz')!;
+  raw.sections.splice(
+    raw.sections.length - 1,
+    0,
+    { ...structuredClone(quiz), id: 'quiz_2' },
+    { ...structuredClone(quiz), id: 'quiz_3' },
+  );
+  const revised = composeLessonDraft(raw, { sourceIds: [imageId], original });
+  expect(revised.sections.reduce((sum, s) => sum + s.minutes, 0)).toBe(15);
+  expect(revised.sections.find((s) => s.id === 'section_1')?.activity?.scene).toMatchObject({
+    kind: 'diagram',
+    imageSourceId: imageId,
+  });
+});
+it('preserves author-selected section models through an AI content revision', () => {
+  const old = composeLessonDraft(content(), { sourceIds: [] });
+  old.sections[1]!.visual = { kind: 'sketchfab', uid: 'a'.repeat(32), title: 'Interior view' };
+  const revised = composeLessonDraft(content(), { sourceIds: [], original: old });
+  expect(revised.sections[1]!.visual).toEqual(old.sections[1]!.visual);
 });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { experienceMediaSchema } from './experience';
 import { learningActivitySchema, learningSourceRefSchema } from './learning-activity';
 const key = z
   .string()
@@ -44,6 +45,32 @@ export const lessonPlanSchema = z
             notes: z.string().max(4000).default(''),
             sourceRefs: z.array(learningSourceRefSchema).max(10).default([]),
             activity: learningActivitySchema.optional(),
+            visual: z
+              .discriminatedUnion('kind', [
+                z.object({ kind: z.literal('none') }).strict(),
+                z
+                  .object({
+                    kind: z.literal('private'),
+                    sourceId: z.string().uuid(),
+                    title: z.string().trim().min(1).max(200),
+                  })
+                  .strict(),
+                z
+                  .object({
+                    kind: z.literal('asset'),
+                    assetId: z.string().uuid(),
+                    media: experienceMediaSchema,
+                  })
+                  .strict(),
+                z
+                  .object({
+                    kind: z.literal('sketchfab'),
+                    uid: z.string().regex(/^[a-f0-9]{32}$/),
+                    title: z.string().trim().min(1).max(200),
+                  })
+                  .strict(),
+              ])
+              .optional(),
           })
           .strict(),
       )
@@ -106,7 +133,7 @@ export const initialLessonActivityState = () => ({
 export function learnerLessonPlan(plan: LessonPlan) {
   return {
     ...plan,
-    sections: plan.sections.map(({ notes, activity, ...s }) => ({
+    sections: plan.sections.map(({ notes: _notes, activity, ...s }) => ({
       ...s,
       ...(activity
         ? {

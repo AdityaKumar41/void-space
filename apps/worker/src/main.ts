@@ -1,3 +1,4 @@
+import { startHarnessOutbox } from './learning/outbox';
 import { textAiEnvSchema } from '@void-space/ai/text';
 /** Active workers: asset storage, metadata enrichment, learning, licensing and notifications.
  * Durable agent turns use Inngest; file and asset jobs use BullMQ.
@@ -62,6 +63,7 @@ export async function main(): Promise<void> {
   // The worker also produces a little: a completed mint queues the EoN push and the
   // Creator's notification. One producer per process, sharing the Redis connection.
   const producer = createWorkerProducer(connection);
+  const stopOutbox = startHarnessOutbox(producer, logger);
 
   PROCESSORS['asset-store'] = createAssetStoreProcessor({
     logger,
@@ -96,7 +98,11 @@ export async function main(): Promise<void> {
       if (run.cancelledAt) return { cancelled: true };
       try {
         if (!harness) throw new Error('Enable LEARNING_AGENT_ENGINE=inngest to serve this run.');
-        return await dispatchLearningRun({ ...job.data, ownerId: run.ownerId });
+        return await dispatchLearningRun({
+          ...job.data,
+          ownerId: run.ownerId,
+          dispatchId: String(job.id),
+        });
       } catch (error) {
         if (job.attemptsMade + 1 >= (job.opts.attempts ?? 2)) {
           const message =
@@ -205,6 +211,7 @@ export async function main(): Promise<void> {
     await new Promise<void>((resolve, reject) =>
       health.close((error) => (error ? reject(error) : resolve())),
     );
+    await stopOutbox();
     await Promise.all(workers.map((worker) => worker.close()));
     if (harness)
       await new Promise<void>((resolve, reject) =>

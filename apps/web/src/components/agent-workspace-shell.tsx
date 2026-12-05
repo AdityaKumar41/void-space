@@ -1,4 +1,5 @@
 'use client';
+import { AiWorkCenter } from './ai-work-center';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
@@ -244,7 +245,16 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
   }, [pathname]);
   if (isLessonPlaygroundRoute(pathname))
     return (
-      <div className="agent-workspace agent-playground-shell">
+      <div
+        className="agent-workspace agent-playground-shell"
+        data-input-modality="keyboard"
+        onPointerDownCapture={(event) => {
+          event.currentTarget.dataset.inputModality = 'pointer';
+        }}
+        onKeyDownCapture={(event) => {
+          if (event.key === 'Tab') event.currentTarget.dataset.inputModality = 'keyboard';
+        }}
+      >
         <main
           id="main"
           ref={main}
@@ -256,7 +266,16 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
       </div>
     );
   return (
-    <div className={'agent-workspace ' + (collapsed ? 'agent-sidebar-collapsed' : '')}>
+    <div
+      className={'agent-workspace ' + (collapsed ? 'agent-sidebar-collapsed' : '')}
+      data-input-modality="keyboard"
+      onPointerDownCapture={(event) => {
+        event.currentTarget.dataset.inputModality = 'pointer';
+      }}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Tab') event.currentTarget.dataset.inputModality = 'keyboard';
+      }}
+    >
       {open && (
         <button
           className="agent-nav-overlay"
@@ -447,6 +466,7 @@ export function AgentWorkspaceShell({ children }: { children: ReactNode }) {
           <span aria-hidden>/</span>
           <strong>{selected}</strong>
           <div className="agent-topbar-actions">
+            <AiWorkCenter />
             <Link href="/console/learn/notifications" aria-label="Notifications">
               <Bell size={18} />
             </Link>

@@ -1,5 +1,5 @@
 'use client';
-import { Check, ChevronDown, CircleAlert, LoaderCircle, Sparkles, Square } from 'lucide-react';
+import { Check, ChevronDown, CircleAlert, LoaderCircle, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
 export interface AgentActivityStep {
   id: string;
@@ -17,12 +17,23 @@ export function AgentActivity({
   status: string;
   compact?: boolean;
 }) {
+  const displaySteps = steps.filter(
+    (step) =>
+      !step.id.startsWith('usage-') &&
+      !(
+        ['tool-create_lesson', 'tool-revise_lesson'].includes(step.id) &&
+        steps.some((s) => s.id === 'write')
+      ) &&
+      !(step.id === 'tool-generate_image' && steps.some((s) => s.id === 'image')),
+  );
   const [expanded, setExpanded] = useState(!['completed', 'cancelled'].includes(status)),
     working = [...steps].reverse().find((s) => s.status === 'working'),
     complete = status === 'completed',
     failed = status === 'failed';
   const [now, setNow] = useState(() => Date.now());
-  const active = !['completed', 'failed', 'cancelled'].includes(status);
+  const active = !['completed', 'failed', 'cancelled', 'awaiting_approval', 'expired'].includes(
+    status,
+  );
   useEffect(() => {
     if (!active) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -31,16 +42,20 @@ export function AgentActivity({
   const waitingLong = active && !!working?.updatedAt && now - Date.parse(working.updatedAt) > 20000;
 
   const title =
-    status === 'cancelled'
-      ? 'Generation stopped'
-      : failed
-        ? 'The agent needs your attention'
-        : complete
-          ? 'Ready for your review'
-          : (working?.label ?? 'Getting started');
+    status === 'awaiting_approval'
+      ? 'Waiting for your approval'
+      : status === 'expired'
+        ? 'Approval expired'
+        : status === 'cancelled'
+          ? 'Generation stopped'
+          : failed
+            ? 'The agent needs your attention'
+            : complete
+              ? 'Ready for your review'
+              : (working?.label ?? 'Getting started');
   return (
     <section
-      className={'agent-activity ' + (compact ? 'is-compact' : '')}
+      className={'agent-activity ai-run-progress ' + (compact ? 'is-compact' : '')}
       aria-label="Agent activity"
     >
       <button
@@ -56,7 +71,7 @@ export function AgentActivity({
           ) : complete ? (
             <Check size={18} />
           ) : (
-            <Sparkles size={18} />
+            <LoaderCircle size={18} className={active ? 'animate-spin' : ''} />
           )}
         </span>
         <span>
@@ -68,7 +83,9 @@ export function AgentActivity({
                 ? 'Your work is saved'
                 : failed
                   ? 'Your request and material are saved'
-                  : 'Working with your request and selected material'}
+                  : status === 'awaiting_approval'
+                    ? 'Review the generation approval above to continue'
+                    : 'Working with your request and selected material'}
           </small>
         </span>
         <ChevronDown className={expanded ? 'is-expanded' : ''} size={16} />
@@ -81,8 +98,8 @@ export function AgentActivity({
       )}
       {expanded && (
         <ol className="agent-activity-steps" aria-live="polite">
-          {(steps.length
-            ? steps
+          {(displaySteps.length
+            ? displaySteps
             : [
                 {
                   id: 'queued',
@@ -124,19 +141,21 @@ export function AgentActivity({
                 <div>
                   <p>{step.label}</p>
                   {step.detail && <small>{step.detail}</small>}
-                  {'updatedAt' in step && typeof step.updatedAt === 'string' && (
-                    <time dateTime={step.updatedAt}>
-                      {new Date(step.updatedAt).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </time>
-                  )}
                 </div>
               </li>
             );
           })}
         </ol>
+      )}
+      {expanded && steps.some((s) => s.id.startsWith('usage-')) && (
+        <details className="ai-execution-details">
+          <summary>Model usage</summary>
+          {steps
+            .filter((s) => s.id.startsWith('usage-'))
+            .map((s) => (
+              <p key={s.id}>{s.detail}</p>
+            ))}
+        </details>
       )}
     </section>
   );

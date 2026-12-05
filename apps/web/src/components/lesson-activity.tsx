@@ -1,9 +1,9 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { advanceLearningActivity, initialLessonActivityState } from '@void-space/types';
 import type { ExperienceState, LearningAction, LearningActivity } from '@void-space/types';
-import { Box, Eye, EyeOff, Layers3, RotateCcw, Scan, MousePointer2 } from 'lucide-react';
+import { Box, Eye, EyeOff, Layers3, RotateCcw, Scan, MousePointer2, Expand, X } from 'lucide-react';
 import { action, control, Notice } from './learning-ui';
 const Visual = dynamic(() => import('./learning-visual'), {
   ssr: false,
@@ -23,8 +23,12 @@ export function LessonActivity({
   companionVisualUrl,
   coaching,
   presentationTarget,
+  presentation = false,
+  hideVisual = false,
 }: {
   presentationTarget?: string | null;
+  presentation?: boolean;
+  hideVisual?: boolean;
   activity: LearningActivity;
   state: ExperienceState;
   onAction: (a: LessonAction) => void;
@@ -39,6 +43,11 @@ export function LessonActivity({
 }) {
   const display = activity.scene.kind === 'none' && companion ? companion : activity;
   const freeScene = exploreOnly || display !== activity;
+  const illustrationRef = useRef<HTMLDialogElement>(null);
+  const [imageFailed, setImageFailed] = useState(false);
+  const imageUrl = display !== activity ? companionVisualUrl : visualUrl;
+  const hasIllustration =
+    display.scene.kind === 'diagram' && !!display.scene.imageSourceId && !!imageUrl;
   const [labelsVisible, setLabelsVisible] = useState(true),
     [freeExploded, setFreeExploded] = useState(false),
     [freeIsolated, setFreeIsolated] = useState<string | null>(null);
@@ -84,8 +93,40 @@ export function LessonActivity({
     setText('');
   };
   return (
-    <div className={display.scene.kind === 'none' ? 'learning-question' : 'learning-lab'}>
-      {display.scene.kind !== 'none' && (
+    <div
+      className={
+        (display.scene.kind === 'none' || hideVisual ? 'learning-question' : 'learning-lab') +
+        (presentation ? ' audience-visual' : '')
+      }
+    >
+      {hasIllustration && (
+        <dialog
+          ref={illustrationRef}
+          className="lesson-illustration-dialog"
+          aria-label="Lesson illustration"
+        >
+          <header>
+            <strong>{activity.title}</strong>
+            <button
+              type="button"
+              aria-label="Close illustration"
+              onClick={() => illustrationRef.current?.close()}
+            >
+              <X size={20} />
+            </button>
+          </header>
+          {imageFailed ? (
+            <p role="alert">The illustration could not load. Close this view and try again.</p>
+          ) : (
+            <img
+              src={imageUrl}
+              alt={`Illustration for ${activity.title}`}
+              onError={() => setImageFailed(true)}
+            />
+          )}
+        </dialog>
+      )}
+      {!hideVisual && display.scene.kind !== 'none' && (
         <div className="learning-lab-stage">
           <div className="learning-stage-caption">
             <span>
@@ -96,7 +137,13 @@ export function LessonActivity({
                   ? 'Explore the process'
                   : 'Interactive diagram'}
             </span>
-            <span>Drag to explore · select a component</span>
+            <span>
+              {display.scene.kind === 'model'
+                ? 'Drag to rotate · scroll to zoom'
+                : display.targets.length
+                  ? 'Select a label to explore'
+                  : 'Look closely at the illustration'}
+            </span>
           </div>
           <Visual
             activity={display}
@@ -108,52 +155,71 @@ export function LessonActivity({
             visualUrl={display !== activity ? companionVisualUrl : visualUrl}
             showLabels={labelsVisible}
           />
-          <div className="learning-stage-tools">
-            <button
-              type="button"
-              aria-pressed={labelsVisible}
-              onClick={() => setLabelsVisible(!labelsVisible)}
-            >
-              {labelsVisible ? <Eye size={16} /> : <EyeOff size={16} />} Labels
-            </button>
-            {freeScene && display.scene.kind === 'model' && (
-              <>
-                <button
-                  type="button"
-                  disabled={meshCount === null || meshCount < 2}
-                  aria-pressed={freeExploded}
-                  onClick={() => setFreeExploded(!freeExploded)}
-                >
-                  <Layers3 size={16} />
-                  Separate parts
-                </button>
-                <button
-                  type="button"
-                  disabled={!selected || !target?.meshKey || meshCount === null || meshCount < 2}
-                  aria-pressed={!!freeIsolated}
-                  onClick={() => setFreeIsolated(freeIsolated ? null : selected)}
-                >
-                  <Scan size={16} />
-                  {freeIsolated ? 'Show all parts' : 'Isolate part'}
-                </button>
+          {(display.targets.length > 0 || display.scene.kind === 'model' || hasIllustration) && (
+            <div className="learning-stage-tools">
+              {hasIllustration && (
                 <button
                   type="button"
                   onClick={() => {
-                    setFreeExploded(false);
-                    setFreeIsolated(null);
-                    setSelected(null);
+                    setImageFailed(false);
+                    illustrationRef.current?.showModal();
                   }}
                 >
-                  <RotateCcw size={16} />
-                  Reset view
+                  <Expand size={16} />
+                  Expand illustration
                 </button>
-              </>
-            )}
-          </div>
+              )}
+              {(display.targets.length > 0 || display.scene.kind === 'model') && (
+                <button
+                  type="button"
+                  aria-pressed={labelsVisible}
+                  onClick={() => setLabelsVisible(!labelsVisible)}
+                >
+                  {labelsVisible ? <Eye size={16} /> : <EyeOff size={16} />} Labels
+                </button>
+              )}
+              {freeScene && display.scene.kind === 'model' && (
+                <>
+                  <button
+                    type="button"
+                    disabled={meshCount === null || meshCount < 2}
+                    aria-pressed={freeExploded}
+                    onClick={() => setFreeExploded(!freeExploded)}
+                  >
+                    <Layers3 size={16} />
+                    Separate parts
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selected || !target?.meshKey || meshCount === null || meshCount < 2}
+                    aria-pressed={!!freeIsolated}
+                    onClick={() => setFreeIsolated(freeIsolated ? null : selected)}
+                  >
+                    <Scan size={16} />
+                    {freeIsolated ? 'Show all parts' : 'Isolate part'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFreeExploded(false);
+                      setFreeIsolated(null);
+                      setSelected(null);
+                    }}
+                  >
+                    <RotateCcw size={16} />
+                    Reset view
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
-      <div className="learning-lab-inspector">
-        {!!display.targets.length && (
+      <div
+        className="learning-lab-inspector"
+        hidden={!display.targets.length && (exploreOnly || !activity.steps.length)}
+      >
+        {!hideVisual && !!display.targets.length && (
           <div>
             <div className="learning-inspector-heading">
               <MousePointer2 size={16} />
@@ -176,7 +242,7 @@ export function LessonActivity({
             </div>
           </div>
         )}
-        {display.scene.kind === 'model' && display.targets.length === 0 && (
+        {!hideVisual && display.scene.kind === 'model' && display.targets.length === 0 && (
           <div className="learning-pick-hint">
             <h3>Explore the model</h3>
             <p>
@@ -184,15 +250,15 @@ export function LessonActivity({
             </p>
           </div>
         )}
-        {freeScene && display.scene.kind === 'model' && meshCount === 1 && (
+        {!hideVisual && freeScene && display.scene.kind === 'model' && meshCount === 1 && (
           <p className="learning-pick-hint">
             This model has one mesh. Separate-part controls require distinct component meshes.
           </p>
         )}
-        {!target && display.targets.length > 0 && (
+        {!hideVisual && !target && display.targets.length > 0 && (
           <p className="learning-pick-hint">Select a label or a part to discover what it does.</p>
         )}
-        {target && (
+        {!hideVisual && target && (
           <aside className="learning-component-detail" aria-label="Selected component">
             <h3 className="font-semibold">{target.label}</h3>
             <p className="mt-2 leading-relaxed">{target.explanation}</p>
@@ -220,27 +286,45 @@ export function LessonActivity({
             )}
           </aside>
         )}
-        {preview && !exploreOnly && (
+        {preview && !exploreOnly && !presentation && (
           <p className="learning-preview-note">
             Preview · your answers do not change learner progress.
           </p>
         )}
         {previewError && <Notice error>{previewError}</Notice>}
         {step && !exploreOnly && (
-          <fieldset disabled={busy} className="space-y-3">
-            <legend className="text-lg font-semibold">{step.title}</legend>
-            <p>{step.instruction}</p>
+          <fieldset disabled={busy} className="activity-challenge space-y-3">
+            <p className="activity-position">
+              Activity {state.stepIndex + 1} of {activity.steps.length}
+              {step.kind === 'choice' &&
+                ((step.correctIds?.length ?? 0) > 1
+                  ? ' · Choose all that apply'
+                  : step.correctIds?.length === 1
+                    ? ' · Choose one answer'
+                    : ' · Select your answer')}
+            </p>
+            <legend className="text-lg font-semibold">{step.instruction}</legend>
             {step.kind === 'choice' &&
               step.choices.map((c) => (
                 <label
                   key={c.id}
-                  className="flex min-h-11 items-center gap-3 rounded-lg border border-hairline p-3"
+                  className={
+                    'activity-choice flex min-h-11 items-center gap-3 rounded-lg border border-hairline p-3' +
+                    (ids.includes(c.id) ? ' is-selected' : '')
+                  }
                 >
                   <input
-                    type="checkbox"
+                    type={step.correctIds?.length === 1 ? 'radio' : 'checkbox'}
+                    name={`answer-${step.id}`}
                     checked={ids.includes(c.id)}
                     onChange={() =>
-                      setIds((v) => (v.includes(c.id) ? v.filter((x) => x !== c.id) : [...v, c.id]))
+                      setIds((v) =>
+                        step.correctIds?.length === 1
+                          ? [c.id]
+                          : v.includes(c.id)
+                            ? v.filter((x) => x !== c.id)
+                            : [...v, c.id],
+                      )
                     }
                   />
                   {c.label}
@@ -380,7 +464,7 @@ export function LessonActivity({
             )}
           </fieldset>
         )}
-        {state.status === 'completed' && (
+        {!presentation && state.status === 'completed' && (
           <Notice>
             Activity complete.{' '}
             {state.mistakes
@@ -388,7 +472,7 @@ export function LessonActivity({
               : 'All interactions completed.'}
           </Notice>
         )}
-        {state.feedback && <Notice>{state.feedback}</Notice>}
+        {!presentation && state.feedback && <Notice>{state.feedback}</Notice>}
       </div>
     </div>
   );

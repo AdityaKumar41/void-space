@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { withTenant, type Prisma, type TenantClient } from '@void-space/db';
+import {
+  harnessV2Enabled,
+  harnessConfiguration,
+  HarnessConflict,
+  ensureHarnessRun,
+  prepareHarnessStep,
+  withTenant,
+  type Prisma,
+  type TenantClient,
+} from '@void-space/db';
 import type { AuthPrincipal } from '@void-space/types';
 import type { ApiEnv } from '../../env';
 import type { JobProducer } from '../../lib/jobs';
@@ -13,6 +22,13 @@ export async function enqueueLearningTask(
   input: unknown,
   prepare?: (db: TenantClient, taskId: string) => Promise<void>,
 ) {
+  const v2Generation =
+    harnessV2Enabled() &&
+    ['agent_turn', 'plan_generate', 'plan_annotate', 'image_generate', 'mentor_answer'].includes(
+      kind,
+    );
+  const configuration =
+    v2Generation && kind !== 'agent_turn' ? await harnessConfiguration(p.userId) : undefined;
   const task = await withTenant(p.tenantId, async (db) => {
     await db.$queryRaw`SELECT id FROM users WHERE id=${p.userId}::uuid FOR UPDATE`;
     const today = new Date();
@@ -26,7 +42,7 @@ export async function enqueueLearningTask(
       );
     if (
       (await db.learningTask.count({
-        where: { ownerId: p.userId, status: { in: ['queued', 'active'] } },
+        where: { ownerId: p.userId, status: { in: ['queued', 'active', 'awaiting_approval'] } },
       })) >= (kind === 'extract' ? 20 : 3)
     )
       throw new ConflictError(
@@ -43,7 +59,29 @@ export async function enqueueLearningTask(
         input: input as Prisma.InputJsonValue,
       },
     });
-    if (kind === 'agent_turn')
+    if (v2Generation) {
+      await ensureHarnessRun(
+        db,
+        p.tenantId,
+        p.userId,
+        id,
+        process.env.LEARNING_AGENT_ENGINE === 'inngest' ? 'inngest' : 'bullmq',
+      );
+      if (configuration)
+        await prepareHarnessStep(p.tenantId, p.userId, id, 'content', kind, input, [], {
+          db,
+          configuration,
+        });
+      if (kind === 'agent_turn')
+        await db.harnessOutbox.create({
+          data: {
+            tenantId: p.tenantId,
+            ownerId: p.userId,
+            runId: id,
+            operationKey: `initial-${id}`,
+          },
+        });
+    } else if (kind === 'agent_turn')
       await db.learningAgentRun.create({
         data: {
           id,
@@ -52,19 +90,24 @@ export async function enqueueLearningTask(
           engine: process.env.LEARNING_AGENT_ENGINE === 'inngest' ? 'inngest' : 'bullmq',
         },
       });
-    await db.job.create({
-      data: {
-        id,
-        tenantId: p.tenantId,
-        queue: 'learning',
-        entityType: 'learning_task',
-        entityId: id,
-        payload: { tenantId: p.tenantId, taskId: id },
-        maxAttempts: 2,
-      },
-    });
-    return t;
+    if (!v2Generation)
+      await db.job.create({
+        data: {
+          id,
+          tenantId: p.tenantId,
+          queue: 'learning',
+          entityType: 'learning_task',
+          entityId: id,
+          payload: { tenantId: p.tenantId, taskId: id },
+          maxAttempts: 2,
+        },
+      });
+    return v2Generation ? db.learningTask.findUniqueOrThrow({ where: { id } }) : t;
+  }).catch((error) => {
+    if (error instanceof HarnessConflict) throw new ConflictError(error.message);
+    throw error;
   });
+  if (v2Generation) return task;
   const queued = await producer.enqueue({
     id: task.id,
     tenantId: p.tenantId,

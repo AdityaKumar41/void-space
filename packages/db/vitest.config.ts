@@ -9,6 +9,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 // Load the repository-root .env into process.env *before* the workers spawn.
 // The Prisma clients are constructed at module-evaluation time, so a setup file
 // would be too late for DATABASE_URL / PLATFORM_DATABASE_URL.
+// Legacy fixtures stay v1 by default; approval-specific tests explicitly opt into v2.
+process.env.LEARNING_HARNESS_VERSION ??= '1';
 const envPath = resolve(here, '../../.env');
 if (existsSync(envPath)) {
   for (const rawLine of readFileSync(envPath, 'utf8').split('\n')) {

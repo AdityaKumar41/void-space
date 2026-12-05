@@ -15,6 +15,8 @@ export function isPublicAddress(address: string): boolean {
 export async function downloadPublicSource(
   value: string,
   redirects = 0,
+  allowedOrigins?: readonly string[],
+  signal?: AbortSignal,
 ): Promise<{ bytes: Buffer; mime: string; url: string }> {
   const url = new URL(value);
   if (
@@ -25,6 +27,8 @@ export async function downloadPublicSource(
     redirects > 3
   )
     throw new Error('Use a public HTTP(S) link without credentials or a custom port.');
+  if (allowedOrigins && !allowedOrigins.includes(url.origin))
+    throw new Error('The image URL or redirect is outside the approved provider origin.');
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const addresses = await lookup(hostname, { all: true });
   if (!addresses.length || addresses.some((a) => !isPublicAddress(a.address)))
@@ -40,17 +44,21 @@ export async function downloadPublicSource(
           'User-Agent': 'VoidSpaceSourceImporter/1.0',
           Accept: 'text/html,application/pdf,text/plain,image/*',
         },
-        signal: AbortSignal.timeout(20000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       },
       (response) => {
         if ([301, 302, 303, 307, 308].includes(response.statusCode ?? 0)) {
           response.resume();
           if (!response.headers.location)
             return reject(new Error('Source redirect has no destination.'));
-          downloadPublicSource(new URL(response.headers.location, url).href, redirects + 1).then(
-            resolve,
-            reject,
-          );
+          downloadPublicSource(
+            new URL(response.headers.location, url).href,
+            redirects + 1,
+            allowedOrigins,
+            signal,
+          ).then(resolve, reject);
           return;
         }
         if (response.statusCode !== 200) {

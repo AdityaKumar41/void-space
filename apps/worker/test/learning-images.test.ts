@@ -37,7 +37,7 @@ it('reports missing Flux and refuses arbitrary remote image URLs', async () => {
         .fn<typeof fetch>()
         .mockResolvedValue(Response.json({ error: 'secret-provider-details' }, { status: 500 })),
     ),
-  ).rejects.toThrow('Check that Flux is installed');
+  ).rejects.toThrow('Check the configured image model');
   await expect(
     fluxImage(
       'A blue sphere',
@@ -70,4 +70,33 @@ it('rejects executable vector image formats instead of rasterizing provider SVG'
         .mockResolvedValue(new Response(svg, { headers: { 'content-type': 'image/svg+xml' } })),
     ),
   ).rejects.toThrow('readable image');
+});
+it('uses the OpenAI image contract and defaults to one 1024-pixel image', async () => {
+  const bytes = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#3366ff' } })
+    .png()
+    .toBuffer();
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ data: [{ b64_json: bytes.toString('base64') }] }));
+  await fluxImage('A blue cube', config, fetch);
+  expect(JSON.parse(String(fetch.mock.calls[0]![1]!.body))).toEqual({
+    model: 'flux',
+    prompt: 'A blue cube',
+    size: '1024x1024',
+    n: 1,
+    response_format: 'b64_json',
+  });
+});
+it('rejects URL images outside the approved origin before any download', async () => {
+  await expect(
+    fluxImage(
+      'A blue cube',
+      config,
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json({ data: [{ url: 'https://unapproved.example/image.png' }] }),
+        ),
+    ),
+  ).rejects.toThrow('approved origin');
 });

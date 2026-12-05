@@ -1,4 +1,7 @@
 'use client';
+import { LessonSectionVisualPicker } from './lesson-section-visual';
+import { useState } from 'react';
+import { apiFetch, API_PUBLIC_BASE } from '../lib/api';
 import type { LessonPlan, LearningActivity } from '@void-space/types';
 import { control, action } from './learning-ui';
 export function LessonSectionEditor({
@@ -8,11 +11,21 @@ export function LessonSectionEditor({
 }: {
   section: LessonPlan['sections'][number];
   onChange: (s: LessonPlan['sections'][number]) => void;
-  sources: { id: string; title: string; passages: { id: string; page: number; text: string }[] }[];
+  sources: {
+    id: string;
+    title: string;
+    mime?: string;
+    metadata?: { generated?: boolean; reviewed?: boolean };
+    passages: { id: string; page: number; text: string }[];
+  }[];
 }) {
+  const [imageNotice, setImageNotice] = useState(''),
+    [imageBusy, setImageBusy] = useState(false);
+  const imageId =
+    section.activity?.scene.kind === 'diagram' ? section.activity.scene.imageSourceId : undefined;
   const updateActivity = (a: LearningActivity) => onChange({ ...section, activity: a });
   return (
-    <div className="space-y-4">
+    <div className="lesson-section-form space-y-4">
       <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
         <label className="grid gap-2">
           Section title
@@ -36,7 +49,10 @@ export function LessonSectionEditor({
         </label>
       </div>
       <label className="grid gap-2">
-        Lesson content
+        Learner-facing content
+        <span className="section-writing-hint">
+          Write directly to the learner. Keep delivery instructions in Teaching notes.
+        </span>
         <textarea
           className={control + ' min-h-44'}
           maxLength={8000}
@@ -44,46 +60,179 @@ export function LessonSectionEditor({
           onChange={(e) => onChange({ ...section, body: e.target.value })}
         />
       </label>
-      <label className="grid gap-2">
-        Private teaching notes
-        <textarea
-          className={control + ' min-h-24'}
-          maxLength={4000}
-          value={section.notes}
-          onChange={(e) => onChange({ ...section, notes: e.target.value })}
-        />
-      </label>
-      <label className="grid gap-2">
-        Source references
-        <select
-          multiple
-          className={control + ' min-h-24'}
-          value={section.sourceRefs.map((r) => `${r.sourceId}:${r.passageId}`)}
-          onChange={(e) =>
-            onChange({
-              ...section,
-              sourceRefs: Array.from(e.target.selectedOptions).map((o) => {
-                const [sourceId, passageId] = o.value.split(':');
-                return { sourceId: sourceId!, passageId: passageId! };
-              }),
-            })
-          }
-        >
-          {sources.flatMap((s) =>
-            s.passages.map((p) => (
-              <option value={`${s.id}:${p.id}`} key={`${s.id}:${p.id}`}>
-                {s.title} · page {p.page} · {p.id}
-              </option>
-            )),
+      <LessonSectionVisualPicker section={section} onChange={onChange} />
+      <details className="section-support">
+        <summary>Teaching notes &amp; evidence</summary>
+        <div className="space-y-4 pt-4">
+          <label className="grid gap-2">
+            Private teaching notes
+            <textarea
+              className={control + ' min-h-24'}
+              maxLength={4000}
+              value={section.notes}
+              onChange={(e) => onChange({ ...section, notes: e.target.value })}
+            />
+          </label>
+          <label className="grid gap-2">
+            Source references
+            <select
+              multiple
+              className={control + ' min-h-24'}
+              value={section.sourceRefs.map((r) => `${r.sourceId}:${r.passageId}`)}
+              onChange={(e) =>
+                onChange({
+                  ...section,
+                  sourceRefs: Array.from(e.target.selectedOptions).map((o) => {
+                    const [sourceId, passageId] = o.value.split(':');
+                    return { sourceId: sourceId!, passageId: passageId! };
+                  }),
+                })
+              }
+            >
+              {sources.flatMap((s) =>
+                s.passages.map((p) => (
+                  <option value={`${s.id}:${p.id}`} key={`${s.id}:${p.id}`}>
+                    {s.title} · page {p.page} · {p.id}
+                  </option>
+                )),
+              )}
+            </select>
+            <span className="text-sm text-ink-dim">
+              Select the passages supporting this section. Without references, facts require your
+              independent review.
+            </span>
+          </label>
+        </div>
+      </details>
+      {(!section.activity || ['none', 'diagram'].includes(section.activity.scene.kind)) && (
+        <fieldset className="space-y-3 rounded-lg border border-hairline p-3">
+          <legend>Section illustration</legend>
+          <label className="grid gap-2">
+            Reviewed private image
+            <select
+              className={control}
+              value={imageId ?? ''}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (!id) {
+                  if (section.activity)
+                    updateActivity({
+                      ...section.activity,
+                      scene: { kind: 'none' },
+                      reviewed: false,
+                    });
+                  return;
+                }
+                const activity: LearningActivity = section.activity ?? {
+                  schemaVersion: 2,
+                  title: section.title,
+                  summary:
+                    section.body.slice(0, 3000) ||
+                    'Review the illustration and describe what you observe.',
+                  level: 'beginner',
+                  estimatedMinutes: section.minutes,
+                  objectives: [
+                    {
+                      id: 'illustration',
+                      label: 'Describe the illustration using the lesson material.',
+                    },
+                  ],
+                  blocks: [
+                    {
+                      id: 'illustration-reading',
+                      kind: 'visual',
+                      title: section.title,
+                      text: section.body,
+                      sourceRefs: [],
+                    },
+                  ],
+                  scene: { kind: 'none' },
+                  targets: [],
+                  steps: [
+                    {
+                      id: 'illustration-reflection',
+                      kind: 'reflection',
+                      title: 'Reflect on the illustration',
+                      instruction: 'Describe what you observe and compare it with the lesson.',
+                      explanation:
+                        'Check the lesson material and ask the author to clarify uncertain details.',
+                      objectiveId: 'illustration',
+                      weight: 0,
+                      sourceRefs: [],
+                    },
+                  ],
+                  passingScore: 80,
+                  reviewed: false,
+                };
+                updateActivity({
+                  ...activity,
+                  scene: { kind: 'diagram', imageSourceId: id },
+                  reviewed: false,
+                });
+              }}
+            >
+              <option value="">No illustration</option>
+              {sources
+                .filter((s) => s.mime?.startsWith('image/'))
+                .map((s) => (
+                  <option
+                    key={s.id}
+                    value={s.id}
+                    disabled={s.metadata?.generated && !s.metadata.reviewed}
+                  >
+                    {s.title}
+                    {s.metadata?.generated && !s.metadata.reviewed ? ' · review required' : ''}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {imageId && (
+            <img
+              className="max-h-56 max-w-full object-contain"
+              src={`${API_PUBLIC_BASE}/learning/sources/${imageId}/file`}
+              alt={`Illustration for ${section.title}`}
+            />
           )}
-        </select>
-        <span className="text-sm text-ink-dim">
-          Select the passages supporting this section. Without references, facts require your
-          independent review.
-        </span>
-      </label>
+          <button
+            type="button"
+            className={action}
+            disabled={imageBusy}
+            onClick={async () => {
+              setImageBusy(true);
+              try {
+                await apiFetch('/learning/agent/images', {
+                  method: 'POST',
+                  body: {
+                    title: section.title,
+                    prompt: `Educational illustration for ${section.title}. ${section.body}`.slice(
+                      0,
+                      2000,
+                    ),
+                  },
+                });
+                setImageNotice(
+                  'Open AI work to approve generation and review the image. Then select it in My sources to attach it here.',
+                );
+              } catch (e) {
+                setImageNotice(
+                  e instanceof Error ? e.message : 'Could not prepare the illustration.',
+                );
+              } finally {
+                setImageBusy(false);
+              }
+            }}
+          >
+            Prepare an illustration
+          </button>
+          {imageNotice && (
+            <p role="status" className="text-sm">
+              {imageNotice}
+            </p>
+          )}
+        </fieldset>
+      )}
       {section.activity && (
-        <details open>
+        <details>
           <summary className="cursor-pointer py-2 font-semibold">
             Visual and inline activity
           </summary>
@@ -156,7 +305,7 @@ export function LessonSectionEditor({
                           ...section.activity!,
                           targets: section.activity!.targets.map((n) => {
                             if (n.id !== t.id) return n;
-                            const { meshKey, ...rest } = n;
+                            const { meshKey: _meshKey, ...rest } = n;
                             return {
                               ...rest,
                               ...(e.target.value ? { meshKey: e.target.value } : {}),

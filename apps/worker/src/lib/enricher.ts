@@ -304,7 +304,7 @@ export function selectEnricher(options: {
 }): Enricher {
   if (options.textAi && isTextAiConfigured(options.textAi))
     return createCompatibleEnricher(options.textAi);
-  return options.apiKey
+  return options.apiKey && process.env.LEARNING_HARNESS_VERSION !== '2'
     ? createAnthropicEnricher({
         apiKey: options.apiKey,
         model: options.model,

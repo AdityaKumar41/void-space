@@ -1654,6 +1654,13 @@ model PublicLessonEntry {
 
 /// Private learning run metadata. Task ID remains the public run identifier.
 model LearningAgentRun {
+ steps HarnessStep[]
+ usage HarnessUsage[]
+ outbox HarnessOutbox[]
+ @@unique([id,tenantId,ownerId],map:"learning_agent_runs_owner_key")
+ workflowVersion Int @default(1) @map("workflow_version")
+ planVersion Int @default(0) @map("plan_version")
+ state Json @default("{}")
  id String @id @db.Uuid
  tenantId String @map("tenant_id") @db.Uuid
  ownerId String @map("owner_id") @db.Uuid
@@ -1732,4 +1739,133 @@ model PlatformEvent {
   createdAt DateTime @default(now()) @map("created_at")
   @@index([createdAt])
   @@map("platform_events")
+}
+
+model HarnessStep {
+ run LearningAgentRun @relation(fields:[runId,tenantId,ownerId],references:[id,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ approvals HarnessApproval[]
+ artifacts HarnessArtifact[]
+ @@unique([id,runId,tenantId,ownerId],map:"harness_steps_owner_key")
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ runId String @map("run_id") @db.Uuid
+ key String @db.VarChar(120)
+ kind String @db.VarChar(40)
+ revision Int @default(0)
+ status String @default("awaiting_approval") @db.VarChar(30)
+ intent Json
+ manifest Json
+ manifestHash String @map("manifest_hash") @db.VarChar(64)
+ dependsOn Json @default("[]") @map("depends_on")
+ result Json?
+ error String?
+ approvedAt DateTime? @map("approved_at")
+ expiresAt DateTime @map("expires_at")
+ leaseUntil DateTime? @map("lease_until")
+ leaseToken String? @map("lease_token") @db.Uuid
+ attempts Int @default(0)
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ @@unique([runId,key])
+ @@index([tenantId,ownerId,status])
+ @@map("harness_steps")
+}
+model HarnessApproval {
+ step HarnessStep @relation(fields:[stepId,runId,tenantId,ownerId],references:[id,runId,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ runId String @map("run_id") @db.Uuid
+ stepId String @map("step_id") @db.Uuid
+ revision Int
+ manifestHash String @map("manifest_hash") @db.VarChar(64)
+ decision String @db.VarChar(20)
+ requestKey String @map("request_key") @db.Uuid
+ createdAt DateTime @default(now()) @map("created_at")
+ @@unique([stepId,revision])
+ @@unique([ownerId,requestKey])
+ @@map("harness_approvals")
+}
+model HarnessOutbox {
+ run LearningAgentRun @relation(fields:[runId,tenantId,ownerId],references:[id,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ runId String @map("run_id") @db.Uuid
+ operationKey String @unique @map("operation_key") @db.VarChar(160)
+ queue String @default("learning") @db.VarChar(40)
+ status String @default("pending") @db.VarChar(20)
+ attempts Int @default(0)
+ availableAt DateTime @default(now()) @map("available_at")
+ leaseUntil DateTime? @map("lease_until")
+ dispatchedAt DateTime? @map("dispatched_at")
+ createdAt DateTime @default(now()) @map("created_at")
+ @@index([status,availableAt])
+ @@map("harness_outbox")
+}
+model HarnessArtifact {
+ step HarnessStep @relation(fields:[stepId,runId,tenantId,ownerId],references:[id,runId,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ feedback HarnessFeedback[]
+ @@unique([id,tenantId,ownerId],map:"harness_artifacts_owner_key")
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ runId String @map("run_id") @db.Uuid
+ stepId String @unique @map("step_id") @db.Uuid
+ kind String @db.VarChar(40)
+ referenceId String? @map("reference_id") @db.Uuid
+ result Json
+ fingerprint String @db.VarChar(64)
+ reviewStatus String @default("unreviewed") @map("review_status") @db.VarChar(20)
+ createdAt DateTime @default(now()) @map("created_at")
+ @@index([tenantId,ownerId,runId])
+ @@map("harness_artifacts")
+}
+model HarnessUsage {
+ run LearningAgentRun @relation(fields:[runId,tenantId,ownerId],references:[id,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ expiresAt DateTime @map("expires_at")
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ runId String @map("run_id") @db.Uuid
+ stepId String? @map("step_id") @db.Uuid
+ provider String @db.VarChar(40)
+ model String @db.VarChar(160)
+ status String @default("reserved") @db.VarChar(20)
+ inputTokens Int @default(0) @map("input_tokens")
+ outputTokens Int @default(0) @map("output_tokens")
+ reservedTokens Int @default(0) @map("reserved_tokens")
+ elapsedMs Int @default(0) @map("elapsed_ms")
+ createdAt DateTime @default(now()) @map("created_at")
+ @@index([tenantId,runId])
+ @@map("harness_usage")
+}
+model HarnessFeedback {
+ artifact HarnessArtifact @relation(fields:[artifactId,tenantId,ownerId],references:[id,tenantId,ownerId],onDelete:Cascade,onUpdate:NoAction)
+ id String @id @default(uuid()) @db.Uuid
+ tenantId String @map("tenant_id") @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ artifactId String @map("artifact_id") @db.Uuid
+ rating Int
+ reason String @default("") @db.VarChar(2000)
+ correction String @default("") @db.VarChar(8000)
+ consent Boolean @default(false)
+ revokedAt DateTime? @map("revoked_at")
+ createdAt DateTime @default(now()) @map("created_at")
+ @@index([tenantId,ownerId,artifactId])
+ @@map("harness_feedback")
+}
+model HarnessGovernance {
+ id String @id @default(uuid()) @db.Uuid
+ kind String @db.VarChar(30)
+ status String @default("draft") @db.VarChar(30)
+ version Int @default(1)
+ parentId String? @map("parent_id") @db.Uuid
+ actorId String @map("actor_id") @db.Uuid
+ payload Json
+ createdAt DateTime @default(now()) @map("created_at")
+ updatedAt DateTime @updatedAt @map("updated_at")
+ @@index([kind,status,createdAt])
+ @@map("harness_governance")
 }

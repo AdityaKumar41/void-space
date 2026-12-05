@@ -1,3 +1,4 @@
+import { isGenerationControlError } from '@void-space/ai/governance';
 import { modelAllowsAi } from '@void-space/types';
 import { readLearningFile, writeLearningFile } from '@void-space/db';
 import { retrieveLearningSources } from './sources/retrieval';
@@ -6,6 +7,7 @@ import {
   composeLessonDraft,
   composeLessonSectionDraft,
   compactLessonPrompt,
+  validateRequestedQuestions,
   type CompositionContext,
 } from './lesson-composition';
 import { mkdir } from 'node:fs/promises';
@@ -144,7 +146,10 @@ export async function generateLessonPlanTask(
       data.sectionId && original && value && typeof value === 'object' && 'section' in value
         ? composeLessonSectionDraft(value, composition, data.sectionId)
         : composeLessonDraft(value, composition);
-    return validateGeneratedPlan(JSON.stringify(definition), bounded, original);
+    const validated = validateGeneratedPlan(JSON.stringify(definition), bounded, original);
+    if (!data.sectionId)
+      validateRequestedQuestions(validated, request?.instructions ?? data.instruction ?? '');
+    return validated;
   };
   let proposal: LessonPlan | undefined;
   let lastInvalidText = '',
@@ -154,7 +159,7 @@ export async function generateLessonPlanTask(
     .int()
     .min(1000)
     .max(120000)
-    .parse(process.env.LEARNING_GENERATION_TIMEOUT_MS ?? 90000);
+    .parse(process.env.LEARNING_GENERATION_TIMEOUT_MS ?? 120000);
   const generationRequest: TextRequest = {
     maxTokens: data.sectionId ? 1600 : 2800,
     json: true,
@@ -260,11 +265,12 @@ export async function generateLessonPlanTask(
         ...(process.env.LEARNING_GENERATION_MODEL?.trim()
           ? { AI_TEXT_MODEL: process.env.LEARNING_GENERATION_MODEL.trim() }
           : {}),
-        AI_TEXT_TIMEOUT_MS: Math.min(generationTimeout, 60000),
+        AI_TEXT_TIMEOUT_MS: Math.min(generationTimeout, 90000),
       },
       generationRequest,
     );
   } catch (error) {
+    if (isGenerationControlError(error)) throw error;
     const remaining = deadline - Date.now();
     if (!lastInvalidText || remaining < 1000) throw error;
     repaired = true;
@@ -274,7 +280,7 @@ export async function generateLessonPlanTask(
       'repair',
       'Refining the draft',
       'working',
-      'Correcting a draft that did not pass validation',
+      `Correcting a draft that did not pass validation: ${validationError.slice(0, 200)}`,
     );
     // One bounded repair of invalid output; answer keys and citations still pass the same validator.
     output = await generateText(

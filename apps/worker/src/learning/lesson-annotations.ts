@@ -1,3 +1,4 @@
+import { isGenerationControlError } from '@void-space/ai/governance';
 import { z } from 'zod/v3';
 import { withTenant } from '@void-space/db';
 import { lessonPlanSchema, type LessonPlan, type LearningTarget } from '@void-space/types';
@@ -181,7 +182,8 @@ export async function generateLessonAnnotationsTask(
       { ...(vision?.config ?? textAi), AI_TEXT_TIMEOUT_MS: 60000 },
       request,
     );
-  } catch {
+  } catch (error) {
+    if (isGenerationControlError(error)) throw error;
     await learningToolProgress(
       tenantId,
       taskId,
@@ -221,6 +223,7 @@ export async function generateLessonAnnotationsTask(
     try {
       output = await generateText({ ...textAi, AI_TEXT_TIMEOUT_MS: 60000 }, recovery);
     } catch (failure) {
+      if (isGenerationControlError(failure)) throw failure;
       const http =
         failure instanceof TextAiError
           ? failure.failures.find((f) => /^Provider HTTP (401|403|429|5\d\d)$/.test(f.reason))

@@ -198,7 +198,11 @@ export const learningActivitySchema = z
       activity.scene.edges.some((e) => !targets.has(e.from) || !targets.has(e.to))
     )
       issue('Process connection references an unknown target');
-    if (['diagram','process'].includes(activity.scene.kind) && !activity.targets.length)
+    if (
+      (activity.scene.kind === 'process' ||
+        (activity.scene.kind === 'diagram' && !activity.scene.imageSourceId)) &&
+      !activity.targets.length
+    )
       issue('Visual activities need targets');
   });
 export type LearningActivity = z.infer<typeof learningActivitySchema>;

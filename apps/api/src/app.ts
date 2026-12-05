@@ -1,3 +1,4 @@
+import { harnessRoutes } from './modules/learning-agent/harness';
 import { assetStore } from '@void-space/storage';
 import { contentRoutes } from './modules/content/routes';
 import { platformRoutes } from './modules/platform/routes';
@@ -331,7 +332,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   await app.register(auditRoutes, { prefix: '/api/v1' });
   await app.register(contentRoutes, { prefix: '/api/v1' });
   await app.register(assetRoutes, { prefix: '/api/v1', env, producer });
-  await app.register(sketchfabRoutes, { prefix: '/api/v1', env });
+  await app.register(sketchfabRoutes, { prefix: '/api/v1', env, producer });
   await app.register(reviewRoutes, { prefix: '/api/v1', env, producer });
   await app.register(licensingRoutes, { prefix: '/api/v1', env, producer });
   await app.register(notificationRoutes, { prefix: '/api/v1' });
@@ -342,6 +343,7 @@ export async function buildApp(env: ApiEnv): Promise<FastifyInstance> {
   await app.register(learningAssetPickerRoutes, { prefix: '/api/v1', env, producer });
   await app.register(iotRoutes, { prefix: '/api/v1' });
   await app.register(learningWorkspaceRoutes, { prefix: '/api/v1' });
+  await app.register(harnessRoutes, { prefix: '/api/v1' });
   await app.register(learningAgentRoutes, { prefix: '/api/v1', env, producer });
   await app.register(privateLibraryRoutes, { prefix: '/api/v1', env });
   await app.register(publicLessonRoutes, { prefix: '/api/v1', env, producer });
